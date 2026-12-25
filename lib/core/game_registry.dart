@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'audio/sound_manager.dart';
+import '../games/rocket_adventure/rocket_adventure_game.dart';
+
+/// Icon art category drawn for each mini-game card on the Tiny Worlds hub.
+enum MiniGameIconKind { rocket, oceanSub, dinoDig, chooTrain }
+
+/// Metadata and builder entry for a mini-game inside the Tiny Worlds launcher.
+///
+/// To add a new mini-game, create `lib/games/<game_id>/` and append a new
+/// [MiniGameDefinition] entry to [GameRegistry.games].
+class MiniGameDefinition {
+  const MiniGameDefinition({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.accentColor,
+    required this.secondaryColor,
+    required this.isPlayable,
+    required this.iconKind,
+    required this.builder,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final Color accentColor;
+  final Color secondaryColor;
+  final bool isPlayable;
+  final MiniGameIconKind iconKind;
+  final Widget Function(BuildContext context, SoundManager soundManager) builder;
+}
+
+/// Central registry of all mini-games in Tiny Worlds.
+class GameRegistry {
+  GameRegistry._();
+
+  static final List<MiniGameDefinition> games = <MiniGameDefinition>[
+    MiniGameDefinition(
+      id: 'rocket_adventure',
+      title: 'Rocket Adventure',
+      subtitle: 'Fly to Space!',
+      accentColor: const Color(0xFFFF6B57),
+      secondaryColor: const Color(0xFF1F3B8E),
+      isPlayable: true,
+      iconKind: MiniGameIconKind.rocket,
+      builder: (context, soundManager) =>
+          RocketAdventureGame(soundManager: soundManager),
+    ),
+    MiniGameDefinition(
+      id: 'ocean_sub',
+      title: 'Ocean Sub',
+      subtitle: 'Soon!',
+      accentColor: const Color(0xFF28B5D6),
+      secondaryColor: const Color(0xFF135F82),
+      isPlayable: false,
+      iconKind: MiniGameIconKind.oceanSub,
+      builder: (context, soundManager) => const SizedBox.shrink(),
+    ),
+    MiniGameDefinition(
+      id: 'dino_dig',
+      title: 'Dino Dig',
+      subtitle: 'Soon!',
+      accentColor: const Color(0xFF56C472),
+      secondaryColor: const Color(0xFF256D49),
+      isPlayable: false,
+      iconKind: MiniGameIconKind.dinoDig,
+      builder: (context, soundManager) => const SizedBox.shrink(),
+    ),
+    MiniGameDefinition(
+      id: 'choo_train',
+      title: 'Choo-Choo',
+      subtitle: 'Soon!',
+      accentColor: const Color(0xFFFFB53B),
+      secondaryColor: const Color(0xFF9C4F16),
+      isPlayable: false,
+      iconKind: MiniGameIconKind.chooTrain,
+      builder: (context, soundManager) => const SizedBox.shrink(),
+    ),
+  ];
+}

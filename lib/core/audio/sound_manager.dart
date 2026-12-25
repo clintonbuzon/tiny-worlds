@@ -1,0 +1,121 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+
+/// Sound effects available across Tiny Worlds mini-games.
+enum SoundEffect {
+  countdownBeep,
+  launchBlast,
+  boostWhoosh,
+  spinWhee,
+  hornToot,
+  starChime,
+  parachutePop,
+  ufoGiggle,
+  landingFanfare,
+}
+
+/// Safe cross-platform audio helper that never throws in headless tests or
+/// browsers with autoplay restrictions.
+class SoundManager {
+  SoundManager({this.enabled = true});
+
+  final bool enabled;
+  final ValueNotifier<bool> isMuted = ValueNotifier<bool>(false);
+  final List<AudioPlayer> _pool = <AudioPlayer>[];
+  int _nextPlayerIndex = 0;
+  int _starChimeStep = 0;
+  bool _disposed = false;
+
+  static const int _poolSize = 4;
+
+  static const List<String> _starChimeFiles = <String>[
+    'audio/star_chime_1.wav',
+    'audio/star_chime_2.wav',
+    'audio/star_chime_3.wav',
+  ];
+
+  void toggleMute() {
+    isMuted.value = !isMuted.value;
+  }
+
+  AudioPlayer? _acquirePlayer() {
+    if (!enabled || _disposed) return null;
+    try {
+      if (_pool.length < _poolSize) {
+        final player = AudioPlayer();
+        player.setReleaseMode(ReleaseMode.stop);
+        _pool.add(player);
+        return player;
+      }
+      final player = _pool[_nextPlayerIndex % _pool.length];
+      _nextPlayerIndex++;
+      return player;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _assetPathFor(SoundEffect effect) {
+    switch (effect) {
+      case SoundEffect.countdownBeep:
+        return 'audio/countdown_beep.wav';
+      case SoundEffect.launchBlast:
+        return 'audio/launch_blast.wav';
+      case SoundEffect.boostWhoosh:
+        return 'audio/boost_whoosh.wav';
+      case SoundEffect.spinWhee:
+        return 'audio/spin_whee.wav';
+      case SoundEffect.hornToot:
+        return 'audio/horn_toot.wav';
+      case SoundEffect.starChime:
+        final path = _starChimeFiles[_starChimeStep % _starChimeFiles.length];
+        _starChimeStep++;
+        return path;
+      case SoundEffect.parachutePop:
+        return 'audio/parachute_pop.wav';
+      case SoundEffect.ufoGiggle:
+        return 'audio/ufo_giggle.wav';
+      case SoundEffect.landingFanfare:
+        return 'audio/landing_fanfare.wav';
+    }
+  }
+
+  double _volumeFor(SoundEffect effect) {
+    switch (effect) {
+      case SoundEffect.launchBlast:
+        return 0.65;
+      case SoundEffect.hornToot:
+        return 0.72;
+      case SoundEffect.starChime:
+        return 0.62;
+      case SoundEffect.countdownBeep:
+        return 0.58;
+      default:
+        return 0.7;
+    }
+  }
+
+  Future<void> play(SoundEffect effect) async {
+    if (!enabled || isMuted.value || _disposed) return;
+    final player = _acquirePlayer();
+    if (player == null) return;
+    try {
+      await player.stop();
+      await player.setVolume(_volumeFor(effect));
+      await player.play(AssetSource(_assetPathFor(effect)));
+    } catch (_) {
+      // Swallow platform audio errors so gameplay never interrupts for a child.
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    for (final player in _pool) {
+      try {
+        player.dispose();
+      } catch (_) {}
+    }
+    _pool.clear();
+    isMuted.dispose();
+  }
+}
