@@ -59,9 +59,30 @@ class RocketHud extends StatelessWidget {
             child: _AltitudeJourneyBar(
               altitude: state.altitude,
               planet: state.currentPlanet,
+              phase: state.phase,
             ),
           ),
         ),
+
+        // Visual delivery mission postcard pill on the pad and in outer space.
+        if (state.phase == RocketPhase.onPad ||
+            state.phase == RocketPhase.spaceFloat)
+          Positioned(
+            left: 14,
+            right: 52,
+            top: 76,
+            child: SafeArea(
+              bottom: false,
+              child: IgnorePointer(
+                child: Center(
+                  child: _MissionPostcardPill(
+                    key: const Key('rocket-mission-pill'),
+                    mission: state.currentMission,
+                  ),
+                ),
+              ),
+            ),
+          ),
 
         // Giant bouncing countdown number (3, 2, 1).
         if (state.phase == RocketPhase.countdown)
@@ -138,13 +159,19 @@ class RocketHud extends StatelessWidget {
         // Celebration banner & Planet Passport on safe landing.
         if (state.phase == RocketPhase.landed)
           Positioned(
-            left: 18,
-            right: 56,
-            top: 158,
-            child: _LandingBanner(
-              planet: state.currentPlanet,
-              starsCollected: state.starsCollected,
-              visitedPlanets: state.visitedPlanets,
+            left: 16,
+            right: 54,
+            top: 92,
+            bottom: 104,
+            child: Center(
+              child: _LandingBanner(
+                planet: state.currentPlanet,
+                starsCollected: state.starsCollected,
+                visitedPlanets: state.visitedPlanets,
+                landingStars: state.landingStars,
+                parachuteBullseyeHit: state.parachuteBullseyeHit,
+                missionDeliveredThisFlight: state.missionDeliveredThisFlight,
+              ),
             ),
           ),
 
@@ -161,6 +188,7 @@ class RocketHud extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: _PlanetDestinationStrip(
                     currentPlanet: state.currentPlanet,
+                    missionTargetPlanet: state.currentMission.targetPlanet,
                     onSelectPlanet: onTravelToPlanet,
                   ),
                 ),
@@ -517,33 +545,58 @@ class RocketHud extends StatelessWidget {
         );
 
       case RocketPhase.descending:
-        return BouncyButton(
-          key: const ValueKey('btn-parachute'),
-          color: const Color(0xFF34C759),
-          shadowColor: const Color(0xFF1E8B3B),
-          height: 92,
-          width: 316,
-          borderRadius: 34,
-          highlight: true,
-          onTap: onParachute,
-          semanticLabel: 'Open parachute',
-          child: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.umbrella_rounded, color: Colors.white, size: 40),
-                SizedBox(width: 10),
-                Text(
-                  'PARACHUTE!',
-                  style: TextStyle(
+        final inBullseye =
+            state.altitude >= RocketSimEngine.bullseyeMinAltitude &&
+                state.altitude <= RocketSimEngine.bullseyeMaxAltitude;
+        return Container(
+          decoration: inBullseye
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(38),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF00E676).withValues(alpha: 0.72),
+                      blurRadius: 24,
+                      spreadRadius: 4,
+                    ),
+                  ],
+                )
+              : null,
+          child: BouncyButton(
+            key: const ValueKey('btn-parachute'),
+            color:
+                inBullseye ? const Color(0xFF00E676) : const Color(0xFF34C759),
+            shadowColor:
+                inBullseye ? const Color(0xFF00A152) : const Color(0xFF1E8B3B),
+            height: 92,
+            width: 316,
+            borderRadius: 34,
+            highlight: true,
+            onTap: onParachute,
+            semanticLabel: inBullseye
+                ? 'Open parachute now for three stars'
+                : 'Open parachute',
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.umbrella_rounded,
                     color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.6,
+                    size: 40,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Text(
+                    inBullseye ? 'PARACHUTE! ★★★' : 'PARACHUTE!',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -739,10 +792,12 @@ class _ToyTileButton extends StatelessWidget {
 class _PlanetDestinationStrip extends StatelessWidget {
   const _PlanetDestinationStrip({
     required this.currentPlanet,
+    required this.missionTargetPlanet,
     required this.onSelectPlanet,
   });
 
   final PlanetId currentPlanet;
+  final PlanetId missionTargetPlanet;
   final ValueChanged<PlanetId> onSelectPlanet;
 
   @override
@@ -760,6 +815,7 @@ class _PlanetDestinationStrip extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -768,6 +824,7 @@ class _PlanetDestinationStrip extends StatelessWidget {
               _PlanetChipButton(
                 planet: PlanetId.values[i],
                 isCurrent: PlanetId.values[i] == currentPlanet,
+                isMissionTarget: PlanetId.values[i] == missionTargetPlanet,
                 onTap: () => onSelectPlanet(PlanetId.values[i]),
               ),
             ],
@@ -782,11 +839,13 @@ class _PlanetChipButton extends StatelessWidget {
   const _PlanetChipButton({
     required this.planet,
     required this.isCurrent,
+    required this.isMissionTarget,
     required this.onTap,
   });
 
   final PlanetId planet;
   final bool isCurrent;
+  final bool isMissionTarget;
   final VoidCallback onTap;
 
   @override
@@ -795,16 +854,18 @@ class _PlanetChipButton extends StatelessWidget {
     final baseColor = isCurrent
         ? const Color(0xFF2FA866)
         : Color(theme.badgeColorArgb).withValues(alpha: 0.9);
-    return BouncyButton(
+    final button = BouncyButton(
       key: ValueKey('btn-planet-${planet.name}'),
       color: baseColor,
       width: 72,
       height: 60,
       borderRadius: 18,
-      highlight: !isCurrent,
+      highlight: !isCurrent || isMissionTarget,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       onTap: onTap,
-      semanticLabel: isCurrent ? 'Land on ${theme.name}' : 'Fly to ${theme.name}',
+      semanticLabel: isMissionTarget
+          ? 'Delivery target: ${theme.name}'
+          : (isCurrent ? 'Land on ${theme.name}' : 'Fly to ${theme.name}'),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Column(
@@ -826,6 +887,56 @@ class _PlanetChipButton extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    if (!isMissionTarget) return button;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(2.5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(21),
+            border: Border.all(
+              color: const Color(0xFFFFDE59),
+              width: 3.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFFDE59).withValues(alpha: 0.55),
+                blurRadius: 10,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: button,
+        ),
+        Positioned(
+          top: -4,
+          right: -4,
+          child: IgnorePointer(
+            child: Container(
+              key: const ValueKey('mission-target-badge'),
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: const Color(0xFF102556),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFFFFDE59),
+                  width: 2,
+                ),
+              ),
+              child: const Icon(
+                Icons.star_rounded,
+                color: Color(0xFFFFDE59),
+                size: 14,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1089,19 +1200,153 @@ class StarCounterBadge extends StatelessWidget {
   }
 }
 
+class _MissionPostcardPill extends StatelessWidget {
+  const _MissionPostcardPill({
+    super.key,
+    required this.mission,
+  });
+
+  final RocketMission mission;
+
+  IconData _cargoIcon(SpaceCargoKind cargo) {
+    switch (cargo) {
+      case SpaceCargoKind.cake:
+        return Icons.cake_rounded;
+      case SpaceCargoKind.teddy:
+        return Icons.toys_rounded;
+      case SpaceCargoKind.pizza:
+        return Icons.local_pizza_rounded;
+      case SpaceCargoKind.gift:
+        return Icons.card_giftcard_rounded;
+      case SpaceCargoKind.iceCream:
+        return Icons.icecream_rounded;
+    }
+  }
+
+  Color _cargoColor(SpaceCargoKind cargo) {
+    switch (cargo) {
+      case SpaceCargoKind.cake:
+        return const Color(0xFFFF79B0);
+      case SpaceCargoKind.teddy:
+        return const Color(0xFFFFC166);
+      case SpaceCargoKind.pizza:
+        return const Color(0xFFFF8A4C);
+      case SpaceCargoKind.gift:
+        return const Color(0xFFB388FF);
+      case SpaceCargoKind.iceCream:
+        return const Color(0xFF5CE1E6);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final targetTheme = PlanetTheme.of(mission.targetPlanet);
+    final cargoColor = _cargoColor(mission.cargo);
+    return Semantics(
+      label:
+          'Mission: deliver ${mission.cargo.displayName} to ${targetTheme.name}',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E1D44).withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: const Color(0xFFFFDE59),
+              width: 2.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: cargoColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.8),
+                  ),
+                  child: Icon(
+                    _cargoIcon(mission.cargo),
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  mission.cargo.shortLabel,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Color(0xFFFFDE59),
+                    size: 20,
+                  ),
+                ),
+                _MiniPlanetOrb(planet: mission.targetPlanet, size: 24),
+                const SizedBox(width: 5),
+                Text(
+                  targetTheme.shortLabel,
+                  style: const TextStyle(
+                    color: Color(0xFFFFF2A6),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AltitudeJourneyBar extends StatelessWidget {
   const _AltitudeJourneyBar({
     required this.altitude,
     required this.planet,
+    required this.phase,
   });
 
   final double altitude;
   final PlanetId planet;
+  final RocketPhase phase;
 
   @override
   Widget build(BuildContext context) {
     final frac = (altitude / RocketSimEngine.maxAltitude).clamp(0.0, 1.0);
     final theme = PlanetTheme.of(planet);
+    final showBullseye = phase == RocketPhase.descending;
+    final inBullseye = showBullseye &&
+        altitude >= RocketSimEngine.bullseyeMinAltitude &&
+        altitude <= RocketSimEngine.bullseyeMaxAltitude;
+    final minFrac = (RocketSimEngine.bullseyeMinAltitude /
+            RocketSimEngine.maxAltitude)
+        .clamp(0.0, 1.0);
+    final maxFrac = (RocketSimEngine.bullseyeMaxAltitude /
+            RocketSimEngine.maxAltitude)
+        .clamp(0.0, 1.0);
+
     return SizedBox(
       width: 34,
       child: Column(
@@ -1117,6 +1362,8 @@ class _AltitudeJourneyBar extends StatelessWidget {
               builder: (context, constraints) {
                 final h = constraints.maxHeight;
                 final dotTop = (1.0 - frac) * (h - 22).clamp(0.0, h);
+                final bullseyeBottom = minFrac * h;
+                final bullseyeHeight = ((maxFrac - minFrac) * h).clamp(0.0, h);
                 return Stack(
                   alignment: Alignment.topCenter,
                   children: [
@@ -1151,6 +1398,33 @@ class _AltitudeJourneyBar extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (showBullseye)
+                      Positioned(
+                        bottom: bullseyeBottom,
+                        child: Container(
+                          key: const ValueKey('parachute-bullseye-band'),
+                          width: 18,
+                          height: bullseyeHeight,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00E676)
+                                .withValues(alpha: inBullseye ? 0.78 : 0.48),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: const Color(0xFF69F0AE),
+                              width: 2.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF00E676).withValues(
+                                  alpha: inBullseye ? 0.88 : 0.52,
+                                ),
+                                blurRadius: inBullseye ? 14 : 8,
+                                spreadRadius: inBullseye ? 2 : 0.5,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     Positioned(
                       top: dotTop,
                       child: Container(
@@ -1239,19 +1513,26 @@ class _LandingBanner extends StatelessWidget {
     required this.planet,
     required this.starsCollected,
     required this.visitedPlanets,
+    required this.landingStars,
+    required this.parachuteBullseyeHit,
+    required this.missionDeliveredThisFlight,
   });
 
   final PlanetId planet;
   final int starsCollected;
   final Set<PlanetId> visitedPlanets;
+  final int landingStars;
+  final bool parachuteBullseyeHit;
+  final bool missionDeliveredThisFlight;
 
   @override
   Widget build(BuildContext context) {
     final theme = PlanetTheme.of(planet);
+    final earnedStars = landingStars.clamp(0, 3);
     return Center(
       child: Container(
         constraints: const BoxConstraints(maxWidth: 312),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: const Color(0xFF102556).withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(30),
@@ -1274,33 +1555,116 @@ class _LandingBanner extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 21,
+                  fontSize: 20,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.4,
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.star_rounded,
-                  color: Color(0xFFFFDC4A),
-                  size: 32,
+            const SizedBox(height: 6),
+            // 1-3 earned landing stars!
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < 3; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Icon(
+                        Icons.star_rounded,
+                        size: 32,
+                        color: i < earnedStars
+                            ? const Color(0xFFFFDC4A)
+                            : Colors.white.withValues(alpha: 0.24),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (parachuteBullseyeHit) ...[
+              const SizedBox(height: 6),
+              Container(
+                key: const ValueKey('pill-perfect-parachute'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  '$starsCollected Stars',
-                  style: const TextStyle(
-                    color: Color(0xFFFFF2A6),
-                    fontSize: 23,
-                    fontWeight: FontWeight.w900,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00C853),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                    color: const Color(0xFFB9F6CA),
+                    width: 2,
                   ),
                 ),
-              ],
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'PERFECT PARACHUTE!',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (missionDeliveredThisFlight) ...[
+              const SizedBox(height: 6),
+              Container(
+                key: const ValueKey('pill-delivery-complete'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFD54F), Color(0xFFFFA726)],
+                  ),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'DELIVERY COMPLETE! +3 ★',
+                    style: TextStyle(
+                      color: Color(0xFF3E2200),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFFFDC4A),
+                    size: 28,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$starsCollected Stars',
+                    style: const TextStyle(
+                      color: Color(0xFFFFF2A6),
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             // 9-world Solar System Passport Stamps!
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

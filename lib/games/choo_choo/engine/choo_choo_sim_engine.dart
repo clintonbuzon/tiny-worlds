@@ -10,10 +10,15 @@ import '../models/train_world.dart';
 /// interactive scenery props, tunnels with automatic headlights, bridges,
 /// balloon showers, and four vibrant biomes.
 class ChooChooSimEngine {
-  ChooChooSimEngine({int? seed}) : _rng = math.Random(seed) {
+  ChooChooSimEngine({int? seed, TrainDesign? initialDesign})
+      : _rng = math.Random(seed) {
     state = _createInitialState();
+    if (initialDesign != null) {
+      state.trainDesign = initialDesign;
+    }
   }
 
+  static const int stopsPerRoute = 3;
   static const double cruiseSpeed = 190.0;
   static const double turboSpeed = 340.0;
   static const double initialStationDistance = 2400.0;
@@ -65,6 +70,8 @@ class ChooChooSimEngine {
   double _smokeSpawnAccum = 0.0;
   double _chugAccum = 0.0;
   double _featureBaseX = initialStationDistance;
+  double _legStartDistance = 0.0;
+  bool _playerStoppedAtCurrentStation = false;
   int _nextAnimalIndex = 2;
   int _nextStationRoofIndex = 1;
 
@@ -184,10 +191,21 @@ class ChooChooSimEngine {
   /// Gently brakes the train toward a full stop.
   void triggerStop() {
     state.speedMode = TrainSpeedMode.stopped;
+    final station = state.nextStation;
+    if (station != null && !station.boarded) {
+      final ahead = station.worldX - state.distance;
+      if (ahead <= stationSlowdownDistance && ahead >= -40.0) {
+        _playerStoppedAtCurrentStation = true;
+      }
+    }
   }
 
   /// Cycles throttle upward: stopped → cruising → turbo (and refreshes turbo).
   void triggerGoOrTurbo() {
+    if (state.routeCompleted) {
+      triggerWhistle();
+      return;
+    }
     final station = state.nextStation;
     if (station != null && !station.boarded) {
       final ahead = station.worldX - state.distance;
@@ -301,6 +319,43 @@ class ChooChooSimEngine {
     _emit(TrainSoundCue.colorMagic);
   }
 
+  /// Resets the 3-stop journey and spawns a fresh station ahead while
+  /// preserving [TrainState.trainDesign], [TrainState.biome], and passengers.
+  void startNewRoute() {
+    state.stopsCompleted = 0;
+    state.routeCompleted = false;
+    state.routeStars = 0;
+    state.lastStopStars = 0;
+    state.routeProgress = 0.0;
+    state.isStationSlowdown = false;
+    state.boardingAnim = null;
+    _playerStoppedAtCurrentStation = false;
+    _legStartDistance = state.distance;
+
+    final stationX = state.distance + initialStationDistance;
+    state.tunnels.removeWhere(
+      (t) => stationX >= t.startX - 180.0 && stationX <= t.endX + 180.0,
+    );
+    state.bridges.removeWhere(
+      (b) => stationX >= b.startX - 180.0 && stationX <= b.endX + 180.0,
+    );
+    state.props.removeWhere((p) => (p.worldX - stationX).abs() < 190.0);
+
+    state.nextStation = TrainStation(
+      worldX: stationX,
+      waitingAnimal: AnimalFriend.values[_nextAnimalIndex],
+      roofColorArgb: _stationRoofColors[_nextStationRoofIndex],
+    );
+    _nextAnimalIndex = (_nextAnimalIndex + 1) % AnimalFriend.values.length;
+    _nextStationRoofIndex =
+        (_nextStationRoofIndex + 1) % _stationRoofColors.length;
+
+    state.bannerText = 'ALL ABOARD!';
+    state.bannerTimer = 2.0;
+    _spawnConfettiBurst(0.50, 0.42, count: 24);
+    _emit(TrainSoundCue.whistle);
+  }
+
   /// Handles direct player taps using normalized coordinates in `[0, 1]`.
   void handleWorldTap(
     double normX,
@@ -383,6 +438,7 @@ class ChooChooSimEngine {
     _updateWorldSegments(dt);
     _updateStation();
     _updateBoarding(dt);
+    _updateRouteProgress();
     _updatePopParticles(dt);
   }
 
@@ -641,6 +697,7 @@ class ChooChooSimEngine {
   }
 
   void _updateStation() {
+    if (state.routeCompleted) return;
     var station = state.nextStation;
     if (station == null) {
       station = TrainStation(
@@ -704,12 +761,52 @@ class ChooChooSimEngine {
       if (state.passengers.length > _maxPassengers) {
         state.passengers.removeAt(0);
       }
-      state.bannerText = '${anim.animal.displayName.toUpperCase()} HOPPED ON!';
-      state.bannerTimer = 2.6;
-      _spawnConfettiBurst(0.46, 0.44, count: 24);
-      _emit(TrainSoundCue.landingFanfare);
+      state.lastStopStars = _playerStoppedAtCurrentStation ? 3 : 2;
+      state.routeStars += state.lastStopStars;
+      state.stopsCompleted++;
+      _playerStoppedAtCurrentStation = false;
+      _legStartDistance = state.distance;
+      if (state.stopsCompleted >= stopsPerRoute) {
+        state.routeCompleted = true;
+        state.routesCompleted++;
+        state.routeProgress = 1.0;
+        state.speedMode = TrainSpeedMode.stopped;
+        state.speed = 0.0;
+        state.bannerText = 'GRAND PARTY STATION! ★★★';
+        state.bannerTimer = 3.5;
+        _spawnConfettiBurst(0.50, 0.40, count: 42);
+        _emit(TrainSoundCue.landingFanfare);
+      } else {
+        final starsText = state.lastStopStars == 3 ? '★★★' : '★★';
+        state.bannerText =
+            '${anim.animal.displayName.toUpperCase()} HOPPED ON! $starsText';
+        state.bannerTimer = 2.6;
+        _spawnConfettiBurst(0.46, 0.44, count: 24);
+        _emit(TrainSoundCue.landingFanfare);
+      }
       state.boardingAnim = null;
     }
+  }
+
+  void _updateRouteProgress() {
+    if (state.routeCompleted) {
+      state.routeProgress = 1.0;
+      return;
+    }
+    final station = state.nextStation;
+    final double legFrac;
+    if (station == null) {
+      legFrac = 0.0;
+    } else if (station.boarded) {
+      legFrac = state.boardingAnim != null ? 1.0 : 0.0;
+    } else {
+      final span = station.worldX - _legStartDistance;
+      legFrac = span > 0.0
+          ? ((state.distance - _legStartDistance) / span).clamp(0.0, 1.0)
+          : 1.0;
+    }
+    state.routeProgress =
+        ((state.stopsCompleted + legFrac) / stopsPerRoute).clamp(0.0, 1.0);
   }
 
   void _updatePopParticles(double dt) {

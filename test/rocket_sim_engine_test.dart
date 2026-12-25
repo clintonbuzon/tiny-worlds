@@ -1,12 +1,18 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tiny_worlds/core/audio/sound_manager.dart';
+import 'package:tiny_worlds/core/storage/progress_store.dart';
 import 'package:tiny_worlds/games/rocket_adventure/engine/rocket_sim_engine.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/planet_world.dart';
+import 'package:tiny_worlds/games/rocket_adventure/models/rocket_design.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/rocket_phase.dart';
 import 'package:tiny_worlds/games/rocket_adventure/painters/launchpad_painter.dart';
 import 'package:tiny_worlds/games/rocket_adventure/painters/sky_space_painter.dart';
 import 'package:tiny_worlds/games/rocket_adventure/painters/world_objects_painter.dart';
+import 'package:tiny_worlds/games/rocket_adventure/rocket_adventure_game.dart';
+import 'package:tiny_worlds/games/rocket_adventure/ui/rocket_game_screen.dart';
 
 void main() {
   void advance(RocketSimEngine engine, double seconds, {double dt = 0.02}) {
@@ -362,5 +368,218 @@ void main() {
         picture.dispose();
       }
     }
+  });
+
+  test('manual parachute inside Bullseye awards 3 landing stars and bonus stars', () {
+    final engine = RocketSimEngine(seed: 101);
+    engine.state.phase = RocketPhase.descending;
+    engine.state.altitude = 320.0;
+    engine.state.starsCollected = 2;
+
+    expect(engine.isInParachuteBullseye(), isTrue);
+    engine.triggerParachute();
+
+    expect(engine.state.phase, RocketPhase.parachuteGlide);
+    expect(engine.state.autoParachuteTriggered, isFalse);
+    expect(engine.state.landingStars, 3);
+    expect(engine.state.parachuteBullseyeHit, isTrue);
+    expect(engine.state.starsCollected, 5);
+    final cues = engine.takeSoundCues();
+    expect(cues, contains(SoundCue.parachutePop));
+    expect(cues, contains(SoundCue.landingFanfare));
+  });
+
+  test('manual parachute outside Bullseye awards 2 landing stars', () {
+    final engine = RocketSimEngine(seed: 102);
+    engine.state.phase = RocketPhase.descending;
+    engine.state.altitude = 620.0;
+    engine.state.starsCollected = 2;
+
+    expect(engine.isInParachuteBullseye(), isFalse);
+    engine.triggerParachute();
+
+    expect(engine.state.phase, RocketPhase.parachuteGlide);
+    expect(engine.state.landingStars, 2);
+    expect(engine.state.parachuteBullseyeHit, isFalse);
+    expect(engine.state.starsCollected, 3);
+  });
+
+  test('auto helper parachute awards 1 landing star without bullseye bonus', () {
+    final engine = RocketSimEngine(seed: 103);
+    engine.state.phase = RocketPhase.descending;
+    engine.state.altitude = RocketSimEngine.autoParachuteAltitude;
+    engine.state.starsCollected = 4;
+
+    expect(engine.isInParachuteBullseye(), isFalse);
+    engine.triggerParachute(automatic: true);
+
+    expect(engine.state.phase, RocketPhase.parachuteGlide);
+    expect(engine.state.autoParachuteTriggered, isTrue);
+    expect(engine.state.landingStars, 1);
+    expect(engine.state.parachuteBullseyeHit, isFalse);
+    expect(engine.state.starsCollected, 4);
+  });
+
+  test('delivering to targetPlanet completes mission and play again rolls a new mission', () {
+    final engine = RocketSimEngine(seed: 104);
+    expect(engine.state.currentMission.cargo, SpaceCargoKind.cake);
+    expect(engine.state.currentMission.targetPlanet, PlanetId.moon);
+    expect(SpaceCargoKind.cake.displayName, isNotEmpty);
+    expect(SpaceCargoKind.cake.shortLabel, 'CAKE');
+
+    // Fly to Moon and land with a bullseye parachute!
+    engine.triggerLaunch();
+    engine.triggerLaunch();
+    advance(engine, 16.0);
+    engine.travelToPlanet(PlanetId.moon);
+    advance(engine, RocketSimEngine.warpDuration + 0.1);
+    expect(engine.state.phase, RocketPhase.descending);
+    expect(engine.state.currentPlanet, PlanetId.moon);
+
+    engine.state.altitude = 300.0;
+    final starsBeforeBullseye = engine.state.starsCollected;
+    engine.triggerParachute();
+    expect(engine.state.landingStars, 3);
+    expect(engine.state.starsCollected, starsBeforeBullseye + 3);
+
+    final starsBeforeTouchdown = engine.state.starsCollected;
+    engine.takeSoundCues();
+    for (int i = 0; i < 1500 && engine.state.phase != RocketPhase.landed; i++) {
+      engine.step(0.02);
+    }
+    expect(engine.state.phase, RocketPhase.landed);
+    expect(engine.state.missionDeliveredThisFlight, isTrue);
+    expect(engine.state.missionsCompleted, 1);
+    expect(engine.state.starsCollected, greaterThanOrEqualTo(starsBeforeTouchdown + 3));
+    expect(engine.state.fireworkParticles, isNotEmpty);
+    expect(engine.takeSoundCues(), contains(SoundCue.fireworkPop));
+
+    // Play again assigns a fresh mission targeting a different planet & resets flags.
+    final prevTarget = engine.state.currentMission.targetPlanet;
+    final prevCargo = engine.state.currentMission.cargo;
+    engine.triggerPlayAgain();
+    expect(engine.state.currentMission.targetPlanet, isNot(prevTarget));
+    expect(engine.state.currentMission.cargo, isNot(prevCargo));
+    expect(engine.state.missionDeliveredThisFlight, isFalse);
+    expect(engine.state.landingStars, 0);
+    expect(engine.state.parachuteBullseyeHit, isFalse);
+  });
+
+  test('engine seeds saved design, visited planets, and fresh mission when moon visited', () {
+    const customDesign = RocketDesign(
+      noseIndex: 3,
+      bodyIndex: 4,
+      finsIndex: 5,
+      fireIndex: 6,
+    );
+    final engine = RocketSimEngine(
+      seed: 105,
+      initialDesign: customDesign,
+      initialVisitedPlanets: <PlanetId>{PlanetId.earth, PlanetId.moon, PlanetId.mars},
+    );
+
+    expect(engine.state.rocketDesign, customDesign);
+    expect(
+      engine.state.visitedPlanets,
+      containsAll(<PlanetId>[PlanetId.earth, PlanetId.moon, PlanetId.mars]),
+    );
+    expect(engine.state.currentMission.targetPlanet, isNot(PlanetId.earth));
+    expect(engine.state.currentMission.targetPlanet, isNot(PlanetId.moon));
+    expect(engine.state.currentMission.targetPlanet, isNot(PlanetId.mars));
+  });
+
+  testWidgets('RocketGameScreen renders mission pill, bullseye band, and landing pills cleanly at 400x720', (tester) async {
+    tester.view.physicalSize = const ui.Size(400, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final sound = SoundManager(enabled: false);
+    addTearDown(sound.dispose);
+    final engine = RocketSimEngine(seed: 200);
+    final progress = TinyWorldsProgress.inMemory();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RocketGameScreen(
+          soundManager: sound,
+          engine: engine,
+          progress: progress,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // 1. onPad: mission pill visible with zero overflow.
+    expect(find.byKey(const Key('rocket-mission-pill')), findsOneWidget);
+    expect(find.text('CAKE'), findsOneWidget);
+    expect(find.text('MOON'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
+    // 2. spaceFloat: mission pill & target planet star badge visible.
+    engine.state.phase = RocketPhase.spaceFloat;
+    engine.state.altitude = 885.0;
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('rocket-mission-pill')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mission-target-badge')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // 3. descending outside bullseye: bullseye band & standard PARACHUTE! label.
+    engine.state.phase = RocketPhase.descending;
+    engine.state.altitude = 600.0;
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('parachute-bullseye-band')), findsOneWidget);
+    expect(find.text('PARACHUTE!'), findsOneWidget);
+    expect(find.text('PARACHUTE! ★★★'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // 4. descending inside bullseye: PARACHUTE! ★★★ label & bullseye band.
+    engine.state.altitude = 320.0;
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('parachute-bullseye-band')), findsOneWidget);
+    expect(find.text('PARACHUTE! ★★★'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // 5. Complete bullseye landing on Moon -> persists to progress & shows both pills.
+    engine.state.currentPlanet = PlanetId.moon;
+    engine.triggerParachute();
+    engine.state.altitude = 1.0;
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(engine.state.phase, RocketPhase.landed);
+    expect(engine.state.parachuteBullseyeHit, isTrue);
+    expect(engine.state.missionDeliveredThisFlight, isTrue);
+    expect(find.byKey(const ValueKey('pill-perfect-parachute')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pill-delivery-complete')), findsOneWidget);
+    expect(find.text('PERFECT PARACHUTE!'), findsOneWidget);
+    expect(find.text('DELIVERY COMPLETE! +3 ★'), findsOneWidget);
+    expect(progress.visitedPlanets, contains(PlanetId.moon));
+    expect(progress.totalStars, engine.state.starsCollected);
+    expect(progress.rocketMissionsCompleted, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('RocketAdventureGame forwards progress store and renders at 400x720', (tester) async {
+    tester.view.physicalSize = const ui.Size(400, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final sound = SoundManager(enabled: false);
+    addTearDown(sound.dispose);
+    final progress = TinyWorldsProgress.inMemory()
+      ..recordVisitedPlanet(PlanetId.moon);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RocketAdventureGame(
+          soundManager: sound,
+          progress: progress,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byKey(const Key('rocket-mission-pill')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

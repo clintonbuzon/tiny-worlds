@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/sound_manager.dart';
+import '../../../core/storage/progress_store.dart';
 import '../engine/choo_choo_sim_engine.dart';
 import '../models/train_design.dart';
 import '../models/train_world.dart';
@@ -18,12 +19,16 @@ class ChooChooGameScreen extends StatefulWidget {
     super.key,
     required this.soundManager,
     this.engine,
+    this.progress,
   });
 
   final SoundManager soundManager;
 
   /// Optional injected engine for testing.
   final ChooChooSimEngine? engine;
+
+  /// Optional cross-game progress store for persisting design and route stars.
+  final TinyWorldsProgress? progress;
 
   @override
   State<ChooChooGameScreen> createState() => _ChooChooGameScreenState();
@@ -34,11 +39,14 @@ class _ChooChooGameScreenState extends State<ChooChooGameScreen>
   late final ChooChooSimEngine _engine;
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
+  bool _lastRouteCompleted = false;
 
   @override
   void initState() {
     super.initState();
-    _engine = widget.engine ?? ChooChooSimEngine();
+    _engine = widget.engine ??
+        ChooChooSimEngine(initialDesign: widget.progress?.trainDesign);
+    _lastRouteCompleted = _engine.state.routeCompleted;
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -55,6 +63,12 @@ class _ChooChooGameScreenState extends State<ChooChooGameScreen>
     _lastTick = elapsed;
 
     _engine.step(dt);
+    if (!_lastRouteCompleted && _engine.state.routeCompleted) {
+      widget.progress?.recordTrainRouteComplete(
+        bonusStars: _engine.state.routeStars,
+      );
+    }
+    _lastRouteCompleted = _engine.state.routeCompleted;
     _flushSoundCues();
     if (mounted) {
       setState(() {});
@@ -104,6 +118,7 @@ class _ChooChooGameScreenState extends State<ChooChooGameScreen>
     );
     if (result != null && mounted) {
       _engine.setTrainDesign(result);
+      widget.progress?.saveTrainDesign(result);
       _flushSoundCues();
       setState(() {});
     }
@@ -163,6 +178,12 @@ class _ChooChooGameScreenState extends State<ChooChooGameScreen>
                   onCycleBiome: () {
                     _engine.cycleBiome();
                     _flushSoundCues();
+                  },
+                  onStartNewRoute: () {
+                    _engine.startNewRoute();
+                    _lastRouteCompleted = _engine.state.routeCompleted;
+                    _flushSoundCues();
+                    setState(() {});
                   },
                 ),
               ),

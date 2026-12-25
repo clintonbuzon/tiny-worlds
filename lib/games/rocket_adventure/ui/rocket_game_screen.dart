@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/sound_manager.dart';
+import '../../../core/storage/progress_store.dart';
 import '../../../core/widgets/top_bar_controls.dart';
 import '../engine/rocket_sim_engine.dart';
 import '../models/rocket_design.dart';
@@ -20,12 +21,16 @@ class RocketGameScreen extends StatefulWidget {
     super.key,
     required this.soundManager,
     this.engine,
+    this.progress,
   });
 
   final SoundManager soundManager;
 
   /// Optional injected engine (helpful for tests).
   final RocketSimEngine? engine;
+
+  /// Optional cross-game persistence store.
+  final TinyWorldsProgress? progress;
 
   @override
   State<RocketGameScreen> createState() => _RocketGameScreenState();
@@ -36,11 +41,17 @@ class _RocketGameScreenState extends State<RocketGameScreen>
   late final RocketSimEngine _engine;
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
+  RocketPhase _lastPhase = RocketPhase.onPad;
 
   @override
   void initState() {
     super.initState();
-    _engine = widget.engine ?? RocketSimEngine();
+    _engine = widget.engine ??
+        RocketSimEngine(
+          initialDesign: widget.progress?.rocketDesign,
+          initialVisitedPlanets: widget.progress?.visitedPlanets,
+        );
+    _lastPhase = _engine.state.phase;
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -57,6 +68,15 @@ class _RocketGameScreenState extends State<RocketGameScreen>
     _lastTick = elapsed;
 
     _engine.step(dt);
+    if (_lastPhase != RocketPhase.landed &&
+        _engine.state.phase == RocketPhase.landed) {
+      widget.progress?.recordVisitedPlanet(_engine.state.currentPlanet);
+      widget.progress?.addStars(_engine.state.starsCollected);
+      if (_engine.state.missionDeliveredThisFlight) {
+        widget.progress?.recordRocketMissionComplete(bonusStars: 0);
+      }
+    }
+    _lastPhase = _engine.state.phase;
     _flushSoundCues();
     if (mounted) {
       setState(() {});
@@ -116,6 +136,7 @@ class _RocketGameScreenState extends State<RocketGameScreen>
     );
     if (result != null && mounted) {
       _engine.setRocketDesign(result);
+      widget.progress?.saveRocketDesign(result);
       _flushSoundCues();
       setState(() {});
     }

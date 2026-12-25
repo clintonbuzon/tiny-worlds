@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/sound_manager.dart';
+import 'storage/progress_store.dart';
 import '../games/choo_choo/choo_choo_game.dart';
 import '../games/ocean_boats/ocean_boats_game.dart';
 import '../games/rocket_adventure/rocket_adventure_game.dart';
@@ -31,7 +32,11 @@ class MiniGameDefinition {
   final Color secondaryColor;
   final bool isPlayable;
   final MiniGameIconKind iconKind;
-  final Widget Function(BuildContext context, SoundManager soundManager) builder;
+  final Widget Function(
+    BuildContext context,
+    SoundManager soundManager,
+    TinyWorldsProgress progress,
+  ) builder;
 }
 
 /// Central registry of all mini-games in Tiny Worlds.
@@ -47,8 +52,8 @@ class GameRegistry {
       secondaryColor: const Color(0xFF1F3B8E),
       isPlayable: true,
       iconKind: MiniGameIconKind.rocket,
-      builder: (context, soundManager) =>
-          RocketAdventureGame(soundManager: soundManager),
+      builder: (context, soundManager, progress) =>
+          RocketAdventureGame(soundManager: soundManager, progress: progress),
     ),
     MiniGameDefinition(
       id: 'choo_train',
@@ -58,8 +63,8 @@ class GameRegistry {
       secondaryColor: const Color(0xFF288E56),
       isPlayable: true,
       iconKind: MiniGameIconKind.chooTrain,
-      builder: (context, soundManager) =>
-          ChooChooGame(soundManager: soundManager),
+      builder: (context, soundManager, progress) =>
+          ChooChooGame(soundManager: soundManager, progress: progress),
     ),
     MiniGameDefinition(
       id: 'ocean_boats',
@@ -69,8 +74,8 @@ class GameRegistry {
       secondaryColor: const Color(0xFF135F82),
       isPlayable: true,
       iconKind: MiniGameIconKind.oceanSub,
-      builder: (context, soundManager) =>
-          OceanBoatsGame(soundManager: soundManager),
+      builder: (context, soundManager, progress) =>
+          OceanBoatsGame(soundManager: soundManager, progress: progress),
     ),
     MiniGameDefinition(
       id: 'dino_dig',
@@ -80,7 +85,7 @@ class GameRegistry {
       secondaryColor: const Color(0xFF256D49),
       isPlayable: false,
       iconKind: MiniGameIconKind.dinoDig,
-      builder: (context, soundManager) => const SizedBox.shrink(),
+      builder: (context, soundManager, progress) => const SizedBox.shrink(),
     ),
   ];
 }

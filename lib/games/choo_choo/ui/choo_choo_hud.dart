@@ -18,6 +18,7 @@ class ChooChooHud extends StatelessWidget {
     required this.onWhistle,
     required this.onBalloonShower,
     required this.onCycleBiome,
+    this.onStartNewRoute,
   });
 
   final TrainState state;
@@ -27,6 +28,7 @@ class ChooChooHud extends StatelessWidget {
   final VoidCallback onWhistle;
   final VoidCallback onBalloonShower;
   final VoidCallback onCycleBiome;
+  final VoidCallback? onStartNewRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -39,63 +41,107 @@ class ChooChooHud extends StatelessWidget {
         !state.nextStation!.boarded &&
         ahead <= ChooChooSimEngine.stationSlowdownDistance &&
         ahead >= -40;
-    final showStationPill =
-        state.isStationSlowdown || (nearStation && state.isMoving);
+    final showStationPill = !state.routeCompleted &&
+        (state.isStationSlowdown || (nearStation && state.isMoving));
 
     return Stack(
       children: [
+        // Compact 3-stop route progress bar below the top navigation strip.
+        Positioned(
+          left: 16,
+          right: 16,
+          top: 72,
+          child: SafeArea(
+            bottom: false,
+            child: IgnorePointer(
+              child: Center(
+                child: _TrainRouteProgressBar(
+                  key: const Key('train-route-bar'),
+                  progress: state.routeProgress,
+                  stopsCompleted: state.stopsCompleted,
+                  routeCompleted: state.routeCompleted,
+                ),
+              ),
+            ),
+          ),
+        ),
+
         // Cheerful notification banner (animal hopped on / new world!).
         if (state.bannerText != null && state.bannerTimer > 0)
           Positioned(
             left: 20,
             right: 20,
-            top: 88,
-            child: IgnorePointer(
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF1E3A8A), Color(0xFF4F46E5)],
+            top: 112,
+            child: SafeArea(
+              bottom: false,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
                     ),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: const Color(0xFFFFDE59),
-                      width: 3,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF1E3A8A), Color(0xFF4F46E5)],
                       ),
-                    ],
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.auto_awesome_rounded,
-                          color: Color(0xFFFFDE59),
-                          size: 24,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          state.bannerText!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
-                          ),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: const Color(0xFFFFDE59),
+                        width: 3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Color(0xFFFFDE59),
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            state.bannerText!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+        // Joyful Grand Party Finale Card when all 3 stops on the route are complete.
+        if (state.routeCompleted)
+          Positioned(
+            left: 16,
+            right: 16,
+            top: 168,
+            bottom: 166,
+            child: SafeArea(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _TrainFinaleCard(
+                    key: const Key('train-finale-card'),
+                    routeStars: state.routeStars,
+                    onStartNewRoute: onStartNewRoute,
                   ),
                 ),
               ),
@@ -423,5 +469,324 @@ class TrainStatusPill extends StatelessWidget {
       case TrainBiome.starryNight:
         return Icons.nights_stay_rounded;
     }
+  }
+}
+
+class _TrainRouteProgressBar extends StatelessWidget {
+  const _TrainRouteProgressBar({
+    super.key,
+    required this.progress,
+    required this.stopsCompleted,
+    required this.routeCompleted,
+  });
+
+  final double progress;
+  final int stopsCompleted;
+  final bool routeCompleted;
+
+  @override
+  Widget build(BuildContext context) {
+    final clampedProgress = progress.clamp(0.0, 1.0);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0E1D44).withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: const Color(0xFFFFDE59).withValues(alpha: 0.78),
+            width: 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            const trackLeft = 12.0;
+            final trackWidth = (width - 24.0).clamp(0.0, double.infinity);
+            final filledWidth = trackWidth * clampedProgress;
+            final trainCenterX = trackLeft + filledWidth;
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Base track rail.
+                Positioned(
+                  left: trackLeft,
+                  right: trackLeft,
+                  top: 11,
+                  height: 6,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                // Glowing active progress track.
+                Positioned(
+                  left: trackLeft,
+                  top: 11,
+                  width: filledWidth,
+                  height: 6,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFFDE59), Color(0xFF34C759)],
+                      ),
+                      borderRadius: BorderRadius.circular(99),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFFFDE59).withValues(alpha: 0.6),
+                          blurRadius: 6,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // 3 station milestone badges (1, 2, trophy).
+                for (int stop = 1; stop <= ChooChooSimEngine.stopsPerRoute; stop++)
+                  Positioned(
+                    left: trackLeft +
+                        trackWidth * (stop / ChooChooSimEngine.stopsPerRoute) -
+                        10,
+                    top: 4,
+                    width: 20,
+                    height: 20,
+                    child: _RouteMilestoneDot(
+                      stopNumber: stop,
+                      isFinalStop: stop == ChooChooSimEngine.stopsPerRoute,
+                      isCompleted: stopsCompleted >= stop,
+                    ),
+                  ),
+                // Sliding mini train dot while journey is underway.
+                if (!routeCompleted)
+                  Positioned(
+                    left: trainCenterX - 9,
+                    top: 5,
+                    width: 18,
+                    height: 18,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF7A29),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFFFF7D6),
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFFDE59).withValues(alpha: 0.7),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.train_rounded,
+                          color: Colors.white,
+                          size: 11,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _RouteMilestoneDot extends StatelessWidget {
+  const _RouteMilestoneDot({
+    required this.stopNumber,
+    required this.isFinalStop,
+    required this.isCompleted,
+  });
+
+  final int stopNumber;
+  final bool isFinalStop;
+  final bool isCompleted;
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = isCompleted
+        ? const Color(0xFF34C759)
+        : (isFinalStop ? const Color(0xFF283C75) : const Color(0xFF1D3268));
+    final borderColor = isCompleted
+        ? Colors.white
+        : (isFinalStop
+            ? const Color(0xFFFFDE59)
+            : Colors.white.withValues(alpha: 0.65));
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        shape: BoxShape.circle,
+        border: Border.all(color: borderColor, width: 1.8),
+        boxShadow: isCompleted
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF34C759).withValues(alpha: 0.55),
+                  blurRadius: 6,
+                ),
+              ]
+            : null,
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: isCompleted
+                ? const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 14,
+                  )
+                : Text(
+                    isFinalStop ? '🏆' : '$stopNumber',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      height: 1.0,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TrainFinaleCard extends StatelessWidget {
+  const _TrainFinaleCard({
+    super.key,
+    required this.routeStars,
+    required this.onStartNewRoute,
+  });
+
+  final int routeStars;
+  final VoidCallback? onStartNewRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 300,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1E3A8A), Color(0xFF4F46E5)],
+        ),
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(
+          color: const Color(0xFFFFDE59),
+          width: 4,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFDE59).withValues(alpha: 0.35),
+            blurRadius: 20,
+            spreadRadius: 2,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.32),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.emoji_events_rounded,
+            color: Color(0xFFFFDE59),
+            size: 42,
+          ),
+          const SizedBox(height: 6),
+          const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'YAY! ROUTE COMPLETE!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0E1D44).withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(
+                color: const Color(0xFFFFDE59),
+                width: 2,
+              ),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '★ $routeStars',
+                style: const TextStyle(
+                  color: Color(0xFFFFDE59),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          BouncyButton(
+            key: const ValueKey('btn-train-new-route'),
+            color: const Color(0xFF34C759),
+            shadowColor: const Color(0xFF1E8B3B),
+            width: 224,
+            height: 58,
+            borderRadius: 24,
+            highlight: true,
+            onTap: onStartNewRoute,
+            semanticLabel: 'Start new journey',
+            child: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.train_rounded, color: Colors.white, size: 24),
+                  SizedBox(width: 8),
+                  Text(
+                    'NEW JOURNEY!',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

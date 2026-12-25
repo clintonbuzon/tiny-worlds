@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/sound_manager.dart';
+import '../../../core/storage/progress_store.dart';
 import '../engine/boat_sim_engine.dart';
 import '../models/boat_design.dart';
 import '../models/boat_world.dart';
@@ -19,12 +20,16 @@ class BoatGameScreen extends StatefulWidget {
     super.key,
     required this.soundManager,
     this.engine,
+    this.progress,
   });
 
   final SoundManager soundManager;
 
   /// Optional injected engine for testing.
   final BoatSimEngine? engine;
+
+  /// Optional cross-game progress store for persisting designs, stars, and quests.
+  final TinyWorldsProgress? progress;
 
   @override
   State<BoatGameScreen> createState() => _BoatGameScreenState();
@@ -35,11 +40,16 @@ class _BoatGameScreenState extends State<BoatGameScreen>
   late final BoatSimEngine _engine;
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
+  int _lastTreasuresCollected = 0;
+  bool _lastQuestCompleted = false;
 
   @override
   void initState() {
     super.initState();
-    _engine = widget.engine ?? BoatSimEngine();
+    _engine = widget.engine ??
+        BoatSimEngine(initialDesign: widget.progress?.boatDesign);
+    _lastTreasuresCollected = _engine.state.treasuresCollected;
+    _lastQuestCompleted = _engine.state.questCompleted;
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -57,6 +67,17 @@ class _BoatGameScreenState extends State<BoatGameScreen>
 
     _engine.step(dt);
     _flushSoundCues();
+    if (_engine.state.treasuresCollected > _lastTreasuresCollected) {
+      widget.progress
+          ?.addStars(_engine.state.treasuresCollected - _lastTreasuresCollected);
+    }
+    _lastTreasuresCollected = _engine.state.treasuresCollected;
+
+    if (!_lastQuestCompleted && _engine.state.questCompleted) {
+      widget.progress?.recordBoatQuestComplete(bonusStars: 3);
+    }
+    _lastQuestCompleted = _engine.state.questCompleted;
+
     if (mounted) {
       setState(() {});
     }
@@ -105,6 +126,7 @@ class _BoatGameScreenState extends State<BoatGameScreen>
     );
     if (result != null && mounted) {
       _engine.setBoatDesign(result);
+      widget.progress?.saveBoatDesign(result);
       _flushSoundCues();
       setState(() {});
     }
@@ -171,6 +193,11 @@ class _BoatGameScreenState extends State<BoatGameScreen>
                   onCycleMood: () {
                     _engine.cycleOceanMood();
                     _flushSoundCues();
+                  },
+                  onStartNewQuest: () {
+                    _engine.startNewQuest();
+                    _flushSoundCues();
+                    setState(() {});
                   },
                 ),
               ),

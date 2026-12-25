@@ -42,6 +42,22 @@ extension TreasureKindLabel on TreasureKind {
   }
 }
 
+/// Playful silly items reeled up when the scoop drops without a treasure below.
+enum SillyCatchKind { rubberBoot, gigglingCrab, tinCan }
+
+extension SillyCatchLabels on SillyCatchKind {
+  String get displayName {
+    switch (this) {
+      case SillyCatchKind.rubberBoot:
+        return 'SILLY BOOT!';
+      case SillyCatchKind.gigglingCrab:
+        return 'GIGGLING CRAB!';
+      case SillyCatchKind.tinCan:
+        return 'SILLY TIN CAN!';
+    }
+  }
+}
+
 /// Cute toys bobbing along the surface waves that bounce when tapped or sprayed.
 enum SurfaceToyKind { rubberDucky, beachBall, friendlyBuoy }
 
@@ -336,6 +352,7 @@ class ScoopLineState {
     this.progress = 0.0,
     this.depthProgress = 0.0,
     this.caughtKind,
+    this.caughtSilly,
     this.targetWorldX = 0.0,
     this.targetDepthFrac = 0.6,
     this.hasGrabbed = false,
@@ -345,6 +362,7 @@ class ScoopLineState {
   double progress;
   double depthProgress;
   TreasureKind? caughtKind;
+  SillyCatchKind? caughtSilly;
   double targetWorldX;
   double targetDepthFrac;
   bool hasGrabbed;
@@ -396,6 +414,12 @@ class BoatState {
     this.lanternAmount = 0.0,
     this.treasuresCollected = 0,
     this.splashesCount = 0,
+    List<TreasureKind>? questTargets,
+    List<bool>? questFound,
+    this.questCompleted = false,
+    this.questsCompletedCount = 0,
+    this.treasureAlignedBelow = false,
+    this.sillyCatchesCount = 0,
     this.bannerText,
     this.bannerTimer = 0.0,
     this.moodFlashTimer = 0.0,
@@ -412,7 +436,9 @@ class BoatState {
     List<BoatPopParticle>? popParticles,
     List<BoatSoundCue>? pendingSoundCues,
     this.elapsedTime = 0.0,
-  })  : scoopLine = scoopLine ?? ScoopLineState(),
+  })  : questTargets = questTargets ?? <TreasureKind>[],
+        questFound = questFound ?? <bool>[false, false, false],
+        scoopLine = scoopLine ?? ScoopLineState(),
         whaleEvent = whaleEvent ?? WhaleEvent(),
         dolphins = dolphins ?? <DolphinLeap>[],
         creatures = creatures ?? <SeaCreature>[],
@@ -443,6 +469,12 @@ class BoatState {
   double lanternAmount;
   int treasuresCollected;
   int splashesCount;
+  List<TreasureKind> questTargets;
+  List<bool> questFound;
+  bool questCompleted;
+  int questsCompletedCount;
+  bool treasureAlignedBelow;
+  int sillyCatchesCount;
   String? bannerText;
   double bannerTimer;
   double moodFlashTimer;

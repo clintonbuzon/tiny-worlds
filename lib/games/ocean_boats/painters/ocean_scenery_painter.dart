@@ -106,6 +106,7 @@ class OceanSceneryPainter {
 
     _paintSeaCreatures(canvas, size, state, waterlineY);
     _paintTreasures(canvas, size, state, waterlineY);
+    _paintSonarAimBeam(canvas, size, state, waterlineY, boost);
 
     if (state.scoopLine.active) {
       _paintTreasureScoop(canvas, size, state, waterlineY, boost);
@@ -1566,6 +1567,21 @@ class OceanSceneryPainter {
     }
   }
 
+  /// Draws a compact miniature treasure illustration without the pulsing glow
+  /// halo (used by the HUD Treasure Map checklist pill).
+  static void paintTreasureIcon(
+    Canvas canvas,
+    Offset center,
+    TreasureKind kind, {
+    double scale = 1.0,
+  }) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(scale);
+    _drawTreasureArt(canvas, kind);
+    canvas.restore();
+  }
+
   static void _drawTreasureItem(
     Canvas canvas,
     Offset center,
@@ -1590,6 +1606,11 @@ class OceanSceneryPainter {
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
+    _drawTreasureArt(canvas, kind);
+    canvas.restore();
+  }
+
+  static void _drawTreasureArt(Canvas canvas, TreasureKind kind) {
     switch (kind) {
       case TreasureKind.chest:
         canvas.drawRRect(
@@ -1682,7 +1703,88 @@ class OceanSceneryPainter {
       case TreasureKind.rubberDucky:
         _drawRubberDucky(canvas, scale: 0.96, goldenGlow: true);
     }
-    canvas.restore();
+  }
+
+  static void _paintSonarAimBeam(
+    Canvas canvas,
+    Size size,
+    BoatState state,
+    double waterlineY,
+    double boost,
+  ) {
+    final boatX = size.width * state.boatScreenXFrac;
+    final boatWaveY =
+        waveOffsetAt(boatX, state.distance, state.elapsedTime, bigWaveBoost: boost);
+    final startY = waterlineY + boatWaveY + 20.0 - state.boatSurfOffset;
+    final endY = math.max(startY + 40.0, size.height - 28.0);
+    final aligned = state.treasureAlignedBelow;
+    final alpha = aligned ? 0.55 : 0.16;
+
+    if (aligned) {
+      final beamRect = Rect.fromLTRB(boatX - 24.0, startY, boatX + 24.0, endY);
+      canvas.drawRect(
+        beamRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              const Color(0xFFFFE066).withValues(alpha: 0.18),
+              const Color(0xFFFFE066).withValues(alpha: 0.04),
+            ],
+          ).createShader(beamRect),
+      );
+    }
+
+    final dotPaint = Paint()..color = const Color(0xFFFFE066).withValues(alpha: alpha);
+    final dotRadius = aligned ? 4.0 : 2.8;
+    for (double y = startY + 8.0; y < endY; y += 16.0) {
+      canvas.drawCircle(Offset(boatX, y), dotRadius, dotPaint);
+    }
+
+    if (aligned) {
+      final pulse = 0.5 + 0.5 * math.sin(state.elapsedTime * 7.0);
+      UnderwaterTreasure? nearest;
+      double bestDist = double.infinity;
+      for (final t in state.treasures) {
+        if (t.collected) continue;
+        final d = (t.worldX - state.distance).abs();
+        if (d <= 130.0 && d < bestDist) {
+          bestDist = d;
+          nearest = t;
+        }
+      }
+
+      final ringCenter = nearest != null
+          ? Offset(
+              worldToScreenX(
+                nearest.worldX,
+                state.distance,
+                size.width,
+                state.boatScreenXFrac,
+              ),
+              underwaterYFor(nearest.depthFrac, waterlineY, size.height) +
+                  math.sin(nearest.bobPhase) * 6.0,
+            )
+          : Offset(boatX, waterlineY + (endY - waterlineY) * 0.48);
+
+      canvas.drawCircle(
+        ringCenter,
+        28.0 + pulse * 10.0,
+        Paint()
+          ..color = const Color(0xFFFFDE59).withValues(alpha: 0.55 - pulse * 0.25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5,
+      );
+      canvas.drawCircle(
+        ringCenter,
+        22.0 + pulse * 4.0,
+        Paint()
+          ..color = const Color(0xFFFFF59D).withValues(alpha: 0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2,
+      );
+    }
   }
 
   static void _paintTreasureScoop(
@@ -1741,13 +1843,19 @@ class OceanSceneryPainter {
       Paint()..color = const Color(0xFFFFF176),
     );
 
-    // Caught treasure cradled safely inside a shimmering bubble on ascent!
-    if (scoop.hasGrabbed && scoop.caughtKind != null) {
+    // Caught treasure or silly catch cradled safely inside a shimmering bubble on ascent!
+    if (scoop.hasGrabbed &&
+        (scoop.caughtKind != null || scoop.caughtSilly != null)) {
       final heldPos = clawPos.translate(0, 14.0);
+      final isSilly = scoop.caughtSilly != null;
       canvas.drawCircle(
         heldPos,
         24.0,
-        Paint()..color = const Color(0xFFB3F4FF).withValues(alpha: 0.35),
+        Paint()
+          ..color = (isSilly
+                  ? const Color(0xFFFFD8A8)
+                  : const Color(0xFFB3F4FF))
+              .withValues(alpha: 0.35),
       );
       canvas.drawCircle(
         heldPos,
@@ -1757,8 +1865,185 @@ class OceanSceneryPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.4,
       );
-      _drawTreasureItem(canvas, heldPos, scoop.caughtKind!, state.elapsedTime * 5.0);
+      if (scoop.caughtKind != null) {
+        _drawTreasureItem(canvas, heldPos, scoop.caughtKind!, state.elapsedTime * 5.0);
+      } else {
+        _drawSillyCatchItem(canvas, heldPos, scoop.caughtSilly!, state.elapsedTime);
+      }
     }
+  }
+
+  static void _drawSillyCatchItem(
+    Canvas canvas,
+    Offset center,
+    SillyCatchKind kind,
+    double elapsed,
+  ) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    switch (kind) {
+      case SillyCatchKind.rubberBoot:
+        // Cute green cartoon rain boot with yellow sole/cuff and dripping drops.
+        final bootPath = Path()
+          ..moveTo(-11, -15)
+          ..lineTo(3, -15)
+          ..lineTo(3, 1)
+          ..quadraticBezierTo(15, 1, 17, 10)
+          ..quadraticBezierTo(17, 14, 12, 14)
+          ..lineTo(-10, 14)
+          ..quadraticBezierTo(-13, 14, -13, 10)
+          ..close();
+        canvas.drawPath(bootPath, Paint()..color = const Color(0xFF34C759));
+        // Yellow cuff trim and sole.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-12, -16, 16, 5.5),
+            const Radius.circular(2.5),
+          ),
+          Paint()..color = const Color(0xFFFFDC3C),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-13, 11, 30, 5),
+            const Radius.circular(2.5),
+          ),
+          Paint()..color = const Color(0xFFFFDC3C),
+        );
+        // Gloss highlight along ankle.
+        canvas.drawLine(
+          const Offset(-7, -8),
+          const Offset(-7, 5),
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.48)
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round,
+        );
+        // Dripping animated water droplets.
+        final drip = (elapsed * 18.0) % 7.0;
+        final dropPaint = Paint()..color = const Color(0xFF7CE8FF);
+        canvas.drawCircle(Offset(-6, 18 + drip * 0.6), 2.3, dropPaint);
+        canvas.drawCircle(Offset(5, 19 + (7.0 - drip) * 0.5), 2.0, dropPaint);
+        canvas.drawCircle(const Offset(13, 18), 1.8, dropPaint);
+      case SillyCatchKind.gigglingCrab:
+        final wave = math.sin(elapsed * 9.0) * 0.25;
+        final legPaint = Paint()
+          ..color = const Color(0xFFE53935)
+          ..strokeWidth = 3.0
+          ..strokeCap = StrokeCap.round;
+        // 6 cute little side legs.
+        for (int i = 0; i < 3; i++) {
+          final dy = -1.0 + i * 5.0;
+          canvas.drawLine(Offset(-11, dy), Offset(-19, dy + 4.0), legPaint);
+          canvas.drawLine(Offset(11, dy), Offset(19, dy + 4.0), legPaint);
+        }
+        // Waving raised pincer claws!
+        for (final side in <double>[-1.0, 1.0]) {
+          canvas.save();
+          canvas.translate(side * 12, -5);
+          canvas.rotate(side * (-0.35 + wave));
+          canvas.drawLine(Offset.zero, Offset(side * 4, -8), legPaint);
+          canvas.drawCircle(
+            Offset(side * 5, -12),
+            6.5,
+            Paint()..color = const Color(0xFFFF5252),
+          );
+          canvas.drawArc(
+            Rect.fromCenter(center: Offset(side * 5, -15), width: 9, height: 9),
+            -math.pi * 0.8,
+            math.pi * 0.7,
+            true,
+            Paint()..color = const Color(0xFFB71C1C),
+          );
+          canvas.restore();
+        }
+        // Smiling red body.
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, 3), width: 28, height: 19),
+          Paint()..color = const Color(0xFFFF5252),
+        );
+        // Cute eye stalks.
+        canvas.drawLine(const Offset(-5, -5), const Offset(-6, -11), legPaint);
+        canvas.drawLine(const Offset(5, -5), const Offset(6, -11), legPaint);
+        canvas.drawCircle(const Offset(-6, -12), 3.6, Paint()..color = Colors.white);
+        canvas.drawCircle(const Offset(6, -12), 3.6, Paint()..color = Colors.white);
+        canvas.drawCircle(const Offset(-6, -12), 1.8, Paint()..color = const Color(0xFF212121));
+        canvas.drawCircle(const Offset(6, -12), 1.8, Paint()..color = const Color(0xFF212121));
+        // Rosy cheeks and big giggle grin.
+        canvas.drawCircle(
+          const Offset(-7, 4),
+          2.6,
+          Paint()..color = const Color(0xFFFFB3D9).withValues(alpha: 0.75),
+        );
+        canvas.drawCircle(
+          const Offset(7, 4),
+          2.6,
+          Paint()..color = const Color(0xFFFFB3D9).withValues(alpha: 0.75),
+        );
+        canvas.drawArc(
+          Rect.fromCenter(center: const Offset(0, 4), width: 12, height: 8),
+          0.1,
+          math.pi - 0.2,
+          false,
+          Paint()
+            ..color = const Color(0xFF4A0E0E)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2
+            ..strokeCap = StrokeCap.round,
+        );
+      case SillyCatchKind.tinCan:
+        canvas.rotate(-0.18 + math.sin(elapsed * 4.5) * 0.08);
+        // Popped-open retro lid tilted behind rim.
+        canvas.save();
+        canvas.translate(0, -12);
+        canvas.rotate(-0.35);
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(2, -4), width: 22, height: 8),
+          Paint()..color = const Color(0xFFE0E7EC),
+        );
+        canvas.restore();
+        // Metallic cylinder body.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-12, -12, 24, 27),
+            const Radius.circular(4),
+          ),
+          Paint()..color = const Color(0xFFB0BEC5),
+        );
+        // Striped playful retro label band.
+        canvas.drawRect(
+          const Rect.fromLTWH(-12, -5, 24, 14),
+          Paint()..color = const Color(0xFFFF7043),
+        );
+        canvas.drawRect(
+          const Rect.fromLTWH(-12, 0, 24, 4.5),
+          Paint()..color = const Color(0xFFFFE066),
+        );
+        canvas.drawCircle(
+          const Offset(0, 2),
+          3.4,
+          Paint()..color = const Color(0xFF29B6F6),
+        );
+        // Top and bottom metallic rims + shine stripe.
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, -11), width: 24, height: 7),
+          Paint()..color = const Color(0xFF546E7A),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, -11), width: 24, height: 7),
+          Paint()
+            ..color = const Color(0xFFECEFF1)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-8, -10, 4, 22),
+            const Radius.circular(2),
+          ),
+          Paint()..color = Colors.white.withValues(alpha: 0.36),
+        );
+    }
+    canvas.restore();
   }
 
   static void _paintSurfaceToys(

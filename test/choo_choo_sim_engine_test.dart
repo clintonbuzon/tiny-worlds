@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tiny_worlds/core/audio/sound_manager.dart';
+import 'package:tiny_worlds/core/storage/progress_store.dart';
 import 'package:tiny_worlds/games/choo_choo/engine/choo_choo_sim_engine.dart';
 import 'package:tiny_worlds/games/choo_choo/models/train_design.dart';
 import 'package:tiny_worlds/games/choo_choo/models/train_world.dart';
+import 'package:tiny_worlds/games/choo_choo/ui/choo_choo_game_screen.dart';
 
 void main() {
   void advance(ChooChooSimEngine engine, double seconds, {double dt = 0.02}) {
@@ -337,5 +341,218 @@ void main() {
     // Next tap after boarding begins pulls out cleanly.
     engine.triggerGoOrTurbo();
     expect(engine.state.speedMode, TrainSpeedMode.cruising);
+  });
+
+  test('manual triggerStop inside slowdown zone awards 3 Golden Stop stars vs 2 for auto-stop', () {
+    // Golden Conductor Stop: manual triggerStop() inside slowdown zone.
+    final manualEngine = ChooChooSimEngine(seed: 404);
+    final manualStation = manualEngine.state.nextStation!;
+    manualEngine.state.distance =
+        manualStation.worldX - ChooChooSimEngine.stationSlowdownDistance + 40.0;
+    manualEngine.state.speed = ChooChooSimEngine.cruiseSpeed;
+    manualEngine.state.speedMode = TrainSpeedMode.cruising;
+
+    manualEngine.triggerStop();
+    expect(manualEngine.state.speedMode, TrainSpeedMode.stopped);
+
+    // Move right next to station platform so auto-boarding runs cleanly.
+    manualEngine.state.distance = manualStation.worldX - 30.0;
+    manualEngine.state.speed = 10.0;
+    advance(manualEngine, 1.1);
+
+    expect(manualEngine.state.lastStopStars, 3);
+    expect(manualEngine.state.routeStars, 3);
+    expect(manualEngine.state.stopsCompleted, 1);
+    expect(manualEngine.state.bannerText, contains('★★★'));
+
+    // Auto-stop without calling triggerStop() inside slowdown zone awards 2 stars.
+    final autoEngine = ChooChooSimEngine(seed: 405);
+    final autoStation = autoEngine.state.nextStation!;
+    autoEngine.state.distance = autoStation.worldX - 240.0;
+    autoEngine.triggerGoOrTurbo();
+    for (int i = 0; i < 400 && autoEngine.state.stopsCompleted < 1; i++) {
+      autoEngine.step(0.02);
+    }
+
+    expect(autoEngine.state.lastStopStars, 2);
+    expect(autoEngine.state.routeStars, 2);
+    expect(autoEngine.state.stopsCompleted, 1);
+    expect(autoEngine.state.bannerText, contains('★★'));
+    expect(autoEngine.state.bannerText, isNot(contains('★★★')));
+  });
+
+  test('completing 3 stops triggers Grand Party finale and startNewRoute resets preserving design', () {
+    const customDesign = TrainDesign(
+      engineIndex: 4,
+      carIndex: 2,
+      wheelsIndex: 7,
+      smokeIndex: 1,
+    );
+    final engine = ChooChooSimEngine(seed: 505, initialDesign: customDesign);
+    expect(engine.state.trainDesign, customDesign);
+    engine.cycleBiome();
+    final chosenBiome = engine.state.biome;
+
+    // Stop 1 (manual stop = 3 stars).
+    var station = engine.state.nextStation!;
+    engine.state.distance = station.worldX - 200.0;
+    engine.state.speed = 100.0;
+    engine.state.speedMode = TrainSpeedMode.cruising;
+    engine.triggerStop();
+    engine.state.distance = station.worldX - 25.0;
+    engine.state.speed = 5.0;
+    advance(engine, 1.1);
+    expect(engine.state.stopsCompleted, 1);
+    expect(engine.state.routeCompleted, isFalse);
+    expect(engine.state.routeStars, 3);
+    expect(engine.state.routeProgress, closeTo(1 / 3, 0.02));
+
+    // Drive past stop 1 so stop 2 spawns, checking smooth progress toward stop 2.
+    engine.state.distance = station.worldX + 500.0;
+    advance(engine, 0.04);
+    station = engine.state.nextStation!;
+    expect(station.boarded, isFalse);
+    expect(engine.state.routeProgress, greaterThan(1 / 3));
+
+    // Stop 2 (auto-stop = 2 stars).
+    engine.state.distance = station.worldX - 20.0;
+    engine.state.speed = 0.0;
+    engine.state.speedMode = TrainSpeedMode.stopped;
+    advance(engine, 1.1);
+    expect(engine.state.stopsCompleted, 2);
+    expect(engine.state.routeCompleted, isFalse);
+    expect(engine.state.routeStars, 5);
+    expect(engine.state.routeProgress, closeTo(2 / 3, 0.02));
+
+    // Drive past stop 2 so stop 3 spawns.
+    engine.state.distance = station.worldX + 500.0;
+    advance(engine, 0.04);
+    station = engine.state.nextStation!;
+    expect(station.boarded, isFalse);
+
+    // Stop 3 (manual stop = 3 stars -> total 8 stars).
+    engine.state.distance = station.worldX - 260.0;
+    engine.state.speed = 120.0;
+    engine.state.speedMode = TrainSpeedMode.cruising;
+    engine.triggerStop();
+    engine.state.distance = station.worldX - 20.0;
+    engine.state.speed = 5.0;
+    advance(engine, 1.1);
+
+    expect(engine.state.stopsCompleted, 3);
+    expect(engine.state.routeCompleted, isTrue);
+    expect(engine.state.routesCompleted, 1);
+    expect(engine.state.routeStars, 8);
+    expect(engine.state.routeProgress, 1.0);
+    expect(engine.state.speed, 0.0);
+    expect(engine.state.speedMode, TrainSpeedMode.stopped);
+    expect(engine.state.bannerText, 'GRAND PARTY STATION! ★★★');
+    expect(engine.takeSoundCues(), contains(TrainSoundCue.landingFanfare));
+
+    // Guarded triggerGoOrTurbo() keeps the train halted on the finale card.
+    final passengersBeforeReset = List<AnimalFriend>.from(engine.state.passengers);
+    engine.triggerGoOrTurbo();
+    expect(engine.state.speedMode, TrainSpeedMode.stopped);
+    expect(engine.state.speed, 0.0);
+    expect(engine.takeSoundCues(), contains(TrainSoundCue.whistle));
+
+    // startNewRoute() resets route counters while preserving design, biome, and passengers.
+    final previousDistance = engine.state.distance;
+    engine.startNewRoute();
+    expect(engine.state.stopsCompleted, 0);
+    expect(engine.state.routeCompleted, isFalse);
+    expect(engine.state.routeStars, 0);
+    expect(engine.state.lastStopStars, 0);
+    expect(engine.state.routeProgress, 0.0);
+    expect(engine.state.routesCompleted, 1);
+    expect(engine.state.trainDesign, customDesign);
+    expect(engine.state.biome, chosenBiome);
+    expect(engine.state.passengers, passengersBeforeReset);
+    expect(engine.state.bannerText, 'ALL ABOARD!');
+    expect(
+      engine.state.nextStation!.worldX,
+      closeTo(previousDistance + ChooChooSimEngine.initialStationDistance, 0.01),
+    );
+    expect(engine.takeSoundCues(), contains(TrainSoundCue.whistle));
+  });
+
+  testWidgets('ChooChooGameScreen renders route bar and finale card cleanly at 400x720', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const savedDesign = TrainDesign(
+      engineIndex: 3,
+      carIndex: 1,
+      wheelsIndex: 4,
+      smokeIndex: 2,
+    );
+    final progress = TinyWorldsProgress(trainDesign: savedDesign);
+    final soundManager = SoundManager(enabled: false);
+    addTearDown(soundManager.dispose);
+
+    final engine = ChooChooSimEngine(seed: 606, initialDesign: savedDesign);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChooChooGameScreen(
+          soundManager: soundManager,
+          engine: engine,
+          progress: progress,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byKey(const Key('train-route-bar')), findsOneWidget);
+    expect(find.byKey(const Key('train-finale-card')), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Put the engine right at the end of stop 3 boarding so the Ticker records completion.
+    engine.state.stopsCompleted = 2;
+    engine.state.routeStars = 5;
+    final station = engine.state.nextStation!;
+    station.boarded = true;
+    engine.state.boardingAnim = BoardingAnimalAnim(
+      animal: station.waitingAnimal,
+      startWorldX: station.worldX,
+      progress: 0.99,
+    );
+
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(engine.state.routeCompleted, isTrue);
+    expect(progress.trainRoutesCompleted, 1);
+    expect(progress.totalStars, engine.state.routeStars);
+
+    expect(find.byKey(const Key('train-finale-card')), findsOneWidget);
+    expect(find.text('YAY! ROUTE COMPLETE!'), findsOneWidget);
+    expect(find.text('★ ${engine.state.routeStars}'), findsOneWidget);
+    expect(find.byKey(const Key('btn-train-new-route')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Verify route bar, banner, finale card, and bottom deck do not overlap.
+    final routeBarRect = tester.getRect(find.byKey(const Key('train-route-bar')));
+    final bannerRect = tester.getRect(find.text('GRAND PARTY STATION! ★★★'));
+    final finaleRect = tester.getRect(find.byKey(const Key('train-finale-card')));
+    final deckRect = tester.getRect(find.byKey(const Key('btn-train-stop')));
+    expect(routeBarRect.bottom, lessThanOrEqualTo(bannerRect.top));
+    expect(bannerRect.bottom, lessThanOrEqualTo(finaleRect.top));
+    expect(finaleRect.bottom, lessThanOrEqualTo(deckRect.top));
+
+    // Tap NEW JOURNEY! and verify clean reset preserving trainDesign.
+    await tester.tap(find.byKey(const Key('btn-train-new-route')));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(engine.state.routeCompleted, isFalse);
+    expect(engine.state.stopsCompleted, 0);
+    expect(engine.state.routeStars, 0);
+    expect(engine.state.trainDesign, savedDesign);
+    expect(find.byKey(const Key('train-finale-card')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

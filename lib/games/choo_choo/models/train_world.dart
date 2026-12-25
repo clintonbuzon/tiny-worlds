@@ -371,6 +371,14 @@ class TrainState {
   ];
   int balloonsPopped = 0;
 
+  /// 3-stop route journey progress and Golden Conductor Stop star rewards.
+  int stopsCompleted = 0;
+  int routesCompleted = 0;
+  bool routeCompleted = false;
+  int routeStars = 0;
+  int lastStopStars = 0;
+  double routeProgress = 0.0;
+
   /// Celebratory notification banner.
   String? bannerText;
   double bannerTimer = 0.0;

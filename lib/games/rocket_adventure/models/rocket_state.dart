@@ -27,6 +27,19 @@ class RocketState {
   /// Passport set of planets visited (landed on) so far.
   final Set<PlanetId> visitedPlanets = <PlanetId>{PlanetId.earth};
 
+  /// Active visual delivery mission and completion counters.
+  RocketMission currentMission = const RocketMission(
+    cargo: SpaceCargoKind.cake,
+    targetPlanet: PlanetId.moon,
+  );
+  bool missionDeliveredThisFlight = false;
+  int missionsCompleted = 0;
+
+  /// Earned landing quality (0 on pad/in-flight; 1 = auto helper parachute,
+  /// 2 = manual outside bullseye, 3 = manual inside bullseye).
+  int landingStars = 0;
+  bool parachuteBullseyeHit = false;
+
   /// Active rocket color theme index into `RocketColorScheme.presets`.
   int rocketColorIndex = 0;
   double colorFlashTimer = 0.0;

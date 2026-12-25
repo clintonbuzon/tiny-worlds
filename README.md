@@ -4,35 +4,25 @@
 
 ---
 
-## 🎮 Playable Mini-Games (v0.5.0)
+## 🎮 Playable Mini-Games (v0.6.0)
+
+**New in v0.6.0 (Phase 1):** Persistent cross-game saves (`shared_preferences`), visual missions & celebratory finales in all 3 games, a live Hub progress badge (`Stars | Trophies | Worlds`), and a **persistent Android release signing key** so updates install right over previous builds after upgrading from `v0.5.0`!
 
 ### 1. 🚀 Rocket Adventure — Fly to Space & Build Your Rocket!
-- **4-Area Rocket Creator (40 designs):** Mix and match **Nose**, **Body**, **Fins**, and **animated Fire** (10 designs each) with a live preview & Surprise randomizer.
-- **All 9 Solar System Destinations:** Swipe the destination strip in space to Rainbow Warp across **Mercury**, **Venus**, **Earth**, **Moon**, **Mars** (with a smiling Mars Rover!), **Jupiter** (with striped clouds & Great Red Spot!), **Saturn** (floating sky-dock pad & glowing rings!), **Uranus** (icy tilted rings!), and **Neptune** (deep sapphire windy skies & diamond sparkles!) and stamp all 9 worlds in your **Planet Passport**.
-- **6 In-Flight Toy Buttons:** **BOOST**, **SPIN**, **HONK**, **POP** (fireworks), **MAGIC** (bubble shield glow), and **DANCE** (Space Disco jingle + music notes + golden star-sunglasses!).
-- **Safe Parachute Landing:** Big pulsing **PARACHUTE!** button + automatic toddler-proof helper parachute so the rocket always lands safely.
+- **4-Area Rocket Creator (40 designs):** Mix and match **Nose**, **Body**, **Fins**, and **animated Fire** (10 designs each) with a live preview & Surprise randomizer — designs save automatically!
+- **All 9 Solar System Destinations:** Swipe the destination strip in space to Rainbow Warp across **Mercury**, **Venus**, **Earth**, **Moon**, **Mars** (with a smiling Mars Rover!), **Jupiter**, **Saturn**, **Uranus**, and **Neptune** and stamp all 9 worlds in your **Planet Passport**.
+- **Delivery Missions & Parachute Bullseye:** Carry a pictured cargo gift (`Cake`, `Teddy`, `Pizza`, `Gift`, `Ice Cream`) to the pulsing golden target planet, and tap **PARACHUTE!** inside the glowing emerald Bullseye zone for a **3-Star Perfect Landing**!
+- **6 In-Flight Toy Buttons:** **BOOST**, **SPIN**, **HONK**, **POP**, **MAGIC**, and **DANCE**, plus a toddler-safe helper parachute.
 
 ### 2. 🚂 Choo-Choo Express — Build & Ride!
-- **4-Area Train Builder (40 designs):** Mix and match **Engines** (10), **Cars** (10), **Wheels** (10), and **animated Smoke** (10 — fluffy clouds, bubbles, stars, hearts, music notes, fireworks, butterflies, cotton candy, confetti!) with a live chugging preview & Surprise randomizer.
-- **Fun Side-Scrolling Mechanics:**
-  - **STOP** & **GO! / FAST! / TURBO!** throttle controls.
-  - **HOP!** makes the train do a hilarious **domino wave-ripple jump** (engine → Car 1 → Car 2!) popping overhead balloons!
-  - **TOOT!** blows a warm musical steam-train whistle and blasts a puff of your custom smoke!
-  - **POP!** drops colorful floating balloons & star balloons you can tap or jump into!
-  - **WORLD!** switches between **Sunny Meadow**, **Beach Boardwalk**, **Snowy Mountain** (falling snow + snowman!), and **Starry Night** (fireflies + glowing headlight cone!).
-  - **Longer Scenic Rides & Auto Station Slowdown:** Longer track stretches packed with bridges and tunnels between stops, plus gentle automatic slowdown & stopping at every station so you never miss a waiting animal friend!
-  - **Stations & Animal Friends:** Stop at stations (or tap the waving animal!) so Benny Bear, Bouncy Bunny, Foxy, Panda, Leo Lion, Froggy, Pip Penguin, and Kitty hop aboard your train!
+- **4-Area Train Builder (40 designs):** Mix and match **Engines**, **Cars**, **Wheels**, and **animated Smoke** (10 each) with live preview & saved designs.
+- **3-Stop Journey Bar & Golden Conductor Stop:** Follow your mini engine across 3 station stops to the **Grand Party Station** finale! Long scenic rides feature bridges, tunnels, automatic gentle slowdown at stations, and a **3-Star Golden Conductor** bonus when you tap **STOP** inside the station zone.
+- **Fun Side-Scrolling Controls:** **STOP**, **GO! / FAST! / TURBO!**, **HOP!** (domino wave-ripple jump!), **TOOT!**, **POP!** (balloons), and **WORLD!** (4 biomes).
 
 ### 3. ⛵ Ocean Boats — Sail & Splash!
-- **4-Area Boat Builder (40 designs):** Mix and match **Hulls** (10 — Classic Tug, Pirate Ship, Rubber Ducky, Shark Boat, Unicorn Swan, Viking Dragon, Rainbow Ferry, Dino Raft, Ice Cream Boat, Rescue Boat), **Sails & Cabins** (10), **animated waving Captains** (10), and **animated Wake/Splash trails** (10) with a live bobbing wave preview & Surprise randomizer.
-- **Fun Split Sky & Underwater Mechanics:**
-  - **Tap or drag anywhere** to steer your boat across the rolling waves — or tap sea creatures, bouncing surface toys, sunken treasures, and your boat horn directly!
-  - **SAIL! / TURBO! / DRIFT** cycles gentle bobbing, cheerful cruising, and splashing turbo speed.
-  - **SPRAY!** fires an arcing aqua-and-rainbow water cannon spray that bounces beach balls and rubber duckies.
-  - **SCOOP!** drops a golden bubble-claw beneath the boat to reel up shimmering treasure chests, pearl clams, golden starfish, rainbow shells, and super duckies (guaranteed catch every time!).
-  - **WHALE!** blasts a warm tugboat foghorn and calls a giant breaching smiling Blue Whale with leaping dolphins and a rainbow-heart spout.
-  - **WAVE!** lifts your boat high over a giant curling surf wave for a thrilling splashdown.
-  - **SEA!** cycles between **Sunny Lagoon**, **Golden Sunset**, **Rainbow Showers** (double-bright rainbow & sparkling rain!), and **Starry Glow** (aurora sky, glowing bioluminescence, lighthouse beams & warm boat bow lantern!).
+- **4-Area Boat Builder (40 designs):** Mix and match **Hulls**, **Sails & Cabins**, waving **Captains**, and **Splash/Wake trails** (10 each) with live wave preview & saved designs.
+- **3-Item Treasure Map & Aimed Scoop:** Watch the **golden sonar beam** below your boat and tap **SCOOP!** when a treasure aligns underneath (missing reels up a silly **Rubber Boot**, **Giggling Crab**, or **Tin Can**!). Complete all 3 map silhouettes to throw a **Treasure Island Party** with Whale fireworks!
+- **Fun Split Sky & Underwater Controls:** Tap/drag steering, **SAIL! / TURBO! / DRIFT**, **SPRAY!**, **SCOOP!**, **WHALE!**, **WAVE!**, and **SEA!** (4 moods including **Starry Glow** bioluminescence & bow lantern).
 
 ---
 

@@ -12,8 +12,15 @@ import '../models/world_objects.dart';
 /// automatic helper parachute near ground, joyful reactions to every button,
 /// and interplanetary rainbow warp travel across Earth, Moon, Mars, and Saturn.
 class RocketSimEngine {
-  RocketSimEngine({int? seed}) : _rng = math.Random(seed) {
-    state = _createInitialState();
+  RocketSimEngine({
+    int? seed,
+    RocketDesign? initialDesign,
+    Set<PlanetId>? initialVisitedPlanets,
+  }) : _rng = math.Random(seed) {
+    state = _createInitialState(
+      initialDesign: initialDesign,
+      initialVisitedPlanets: initialVisitedPlanets,
+    );
   }
 
   static const double maxAltitude = 960.0;
@@ -21,10 +28,18 @@ class RocketSimEngine {
   static const double spaceFloatDuration = 14.0;
   static const double warpDuration = 2.4;
   static const double autoParachuteAltitude = 120.0;
+  static const double bullseyeMinAltitude = 210.0;
+  static const double bullseyeMaxAltitude = 420.0;
   static const double spinDuration = 0.85;
   static const double danceDuration = 3.2;
   static const double minX = -0.75;
   static const double maxX = 0.75;
+
+  /// True when the descending rocket is inside the emerald parachute bullseye.
+  bool isInParachuteBullseye() =>
+      state.phase == RocketPhase.descending &&
+      state.altitude >= bullseyeMinAltitude &&
+      state.altitude <= bullseyeMaxAltitude;
 
   static const List<int> _rainbowColors = <int>[
     0xFFFF6B6B,
@@ -44,7 +59,10 @@ class RocketSimEngine {
   double _shootingStarCooldown = 2.8;
   bool _spaceChimePlayed = false;
 
-  RocketState _createInitialState() {
+  RocketState _createInitialState({
+    RocketDesign? initialDesign,
+    Set<PlanetId>? initialVisitedPlanets,
+  }) {
     final starfield = List<StarfieldDot>.generate(95, (i) {
       const palette = <int>[
         0xFFFFFFFF,
@@ -77,7 +95,39 @@ class RocketSimEngine {
       collectibleStars: _buildCollectibleStars(),
       starfield: starfield,
     );
+    if (initialDesign != null) {
+      s.rocketDesign = initialDesign;
+    }
+    if (initialVisitedPlanets != null) {
+      s.visitedPlanets.addAll(initialVisitedPlanets);
+    }
+    if (s.visitedPlanets.contains(PlanetId.moon)) {
+      s.currentMission = _rollNextMission(
+        currentPlanet: s.currentPlanet,
+        visitedPlanets: s.visitedPlanets,
+        previousCargo: null,
+      );
+    }
     return s;
+  }
+
+  RocketMission _rollNextMission({
+    required PlanetId currentPlanet,
+    required Set<PlanetId> visitedPlanets,
+    required SpaceCargoKind? previousCargo,
+  }) {
+    final unvisited = PlanetId.values
+        .where((p) => p != currentPlanet && !visitedPlanets.contains(p))
+        .toList();
+    final candidates = unvisited.isNotEmpty
+        ? unvisited
+        : PlanetId.values.where((p) => p != currentPlanet).toList();
+    final nextTarget = candidates[_rng.nextInt(candidates.length)];
+    final nextCargo = previousCargo == null
+        ? SpaceCargoKind.values[_rng.nextInt(SpaceCargoKind.values.length)]
+        : SpaceCargoKind.values[
+            (previousCargo.index + 1) % SpaceCargoKind.values.length];
+    return RocketMission(cargo: nextCargo, targetPlanet: nextTarget);
   }
 
   List<CloudItem> _buildClouds() {
@@ -474,7 +524,25 @@ class RocketSimEngine {
     state.squashY = 1.12;
     state.astronautMood = AstronautMood.waving;
     _emit(SoundCue.parachutePop);
-    _spawnSparkBurst(10);
+    if (automatic) {
+      state.landingStars = 1;
+      state.parachuteBullseyeHit = false;
+      _spawnSparkBurst(10);
+    } else if (state.altitude >= bullseyeMinAltitude &&
+        state.altitude <= bullseyeMaxAltitude) {
+      state.landingStars = 3;
+      state.parachuteBullseyeHit = true;
+      state.starsCollected += 3;
+      state.starBadgeBounce = 1.0;
+      _spawnSparkBurst(22);
+      _emit(SoundCue.landingFanfare);
+    } else {
+      state.landingStars = 2;
+      state.parachuteBullseyeHit = false;
+      state.starsCollected += 1;
+      state.starBadgeBounce = 1.0;
+      _spawnSparkBurst(10);
+    }
   }
 
   /// Resets the rocket for an instant fresh flight countdown from the current
@@ -489,6 +557,16 @@ class RocketSimEngine {
   }
 
   void _resetCommon({required bool startCountdown}) {
+    if (state.missionDeliveredThisFlight) {
+      state.currentMission = _rollNextMission(
+        currentPlanet: state.currentPlanet,
+        visitedPlanets: state.visitedPlanets,
+        previousCargo: state.currentMission.cargo,
+      );
+    }
+    state.missionDeliveredThisFlight = false;
+    state.landingStars = 0;
+    state.parachuteBullseyeHit = false;
     state.altitude = 0.0;
     state.verticalVelocity = 0.0;
     state.horizontalOffset = 0.0;
@@ -1005,6 +1083,9 @@ class RocketSimEngine {
       state.spinAngle = 0.0;
       state.phase = RocketPhase.landed;
       state.visitedPlanets.add(state.currentPlanet);
+      if (state.landingStars == 0) {
+        state.landingStars = 1;
+      }
       state.landedTimer = 0.0;
       state.parachuteDetached = true;
       state.parachuteDetachedOffsetX = 0.0;
@@ -1018,6 +1099,17 @@ class RocketSimEngine {
       // Dual joyful confetti cannons from both sides of the launchpad!
       _spawnConfettiAt(-0.55, 0.66, count: 22);
       _spawnConfettiAt(0.55, 0.66, count: 22);
+
+      // Celebrate visual delivery mission completion with bonus stars & fireworks!
+      if (state.currentPlanet == state.currentMission.targetPlanet &&
+          !state.missionDeliveredThisFlight) {
+        state.missionDeliveredThisFlight = true;
+        state.missionsCompleted++;
+        state.starsCollected += 3;
+        state.starBadgeBounce = 1.0;
+        _spawnConfettiAt(0.0, 0.36, count: 28);
+        triggerFireworks();
+      }
     }
   }
 

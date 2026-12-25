@@ -11,6 +11,64 @@ enum PlanetId {
   neptune,
 }
 
+/// Playful cargo treats carried on visual interplanetary delivery missions.
+enum SpaceCargoKind { cake, teddy, pizza, gift, iceCream }
+
+/// Display labels for [SpaceCargoKind] delivery treats.
+extension SpaceCargoLabels on SpaceCargoKind {
+  String get displayName {
+    switch (this) {
+      case SpaceCargoKind.cake:
+        return 'Birthday Cake';
+      case SpaceCargoKind.teddy:
+        return 'Teddy Bear';
+      case SpaceCargoKind.pizza:
+        return 'Space Pizza';
+      case SpaceCargoKind.gift:
+        return 'Magic Gift';
+      case SpaceCargoKind.iceCream:
+        return 'Ice Cream';
+    }
+  }
+
+  String get shortLabel {
+    switch (this) {
+      case SpaceCargoKind.cake:
+        return 'CAKE';
+      case SpaceCargoKind.teddy:
+        return 'TEDDY';
+      case SpaceCargoKind.pizza:
+        return 'PIZZA';
+      case SpaceCargoKind.gift:
+        return 'GIFT';
+      case SpaceCargoKind.iceCream:
+        return 'ICE CREAM';
+    }
+  }
+}
+
+/// A visual delivery mission pairing a cargo treat with a destination planet.
+class RocketMission {
+  const RocketMission({
+    required this.cargo,
+    required this.targetPlanet,
+  });
+
+  final SpaceCargoKind cargo;
+  final PlanetId targetPlanet;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is RocketMission &&
+        other.cargo == cargo &&
+        other.targetPlanet == targetPlanet;
+  }
+
+  @override
+  int get hashCode => Object.hash(cargo, targetPlanet);
+}
+
 /// Visual theme metadata for a planet (pure Dart ARGB ints so the simulation
 /// engine stays decoupled from Flutter UI).
 class PlanetTheme {

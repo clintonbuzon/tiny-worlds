@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tiny_worlds/app/app.dart';
 import 'package:tiny_worlds/core/audio/sound_manager.dart';
+import 'package:tiny_worlds/core/storage/progress_store.dart';
 
 void main() {
   testWidgets(
@@ -13,13 +14,18 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final soundManager = SoundManager(enabled: false);
+    final progress = TinyWorldsProgress.inMemory();
     addTearDown(soundManager.dispose);
+    addTearDown(progress.dispose);
 
-    await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
+    await tester.pumpWidget(
+      TinyWorldsApp(soundManager: soundManager, progress: progress),
+    );
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Verify hub title and ALL THREE playable game cards plus Dino Dig teaser.
+    // Verify hub title, progress badge, ALL THREE playable game cards, and Dino Dig teaser.
     expect(find.text('Tiny Worlds'), findsOneWidget);
+    expect(find.byKey(const ValueKey('hub-progress-badge')), findsOneWidget);
     expect(find.text('Rocket Adventure'), findsOneWidget);
     expect(find.text('Choo-Choo Express'), findsOneWidget);
     expect(find.text('Ocean Boats'), findsOneWidget);
@@ -31,7 +37,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    // On pad: toy strip + Launch button should be visible.
+    // On pad: mission pill, toy strip + Launch button should be visible.
+    expect(find.byKey(const ValueKey('rocket-mission-pill')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-build-rocket')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-fireworks')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-launch')), findsOneWidget);
@@ -62,6 +69,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('btn-launch')), findsOneWidget);
+    expect(progress.rocketDesign.fireIndex, 2);
 
     // Tap Launch -> GO!
     await tester.tap(find.byKey(const ValueKey('btn-launch')));
@@ -120,9 +128,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final soundManager = SoundManager(enabled: false);
+    final progress = TinyWorldsProgress.inMemory();
     addTearDown(soundManager.dispose);
+    addTearDown(progress.dispose);
 
-    await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
+    await tester.pumpWidget(
+      TinyWorldsApp(soundManager: soundManager, progress: progress),
+    );
     await tester.pump(const Duration(milliseconds: 200));
 
     // Tap Choo-Choo Express card.
@@ -130,10 +142,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    // Top bar & 2x3 deck should be visible and anchored near top.
+    // Top bar, route bar & 2x3 deck should be visible and anchored near top.
     final buildFinder = find.byKey(const ValueKey('btn-build-train'));
     expect(buildFinder, findsOneWidget);
     expect(tester.getTopLeft(buildFinder).dy, lessThan(80));
+    expect(find.byKey(const ValueKey('train-route-bar')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-train-stop')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-train-go')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-train-jump')), findsOneWidget);
@@ -156,6 +169,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('btn-ride-custom-train')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(progress.trainDesign.engineIndex, 3);
+    expect(progress.trainDesign.smokeIndex, 7);
 
     // Tap all fun conductor buttons without errors!
     await tester.tap(find.byKey(const ValueKey('btn-train-go')));
@@ -181,9 +196,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final soundManager = SoundManager(enabled: false);
+    final progress = TinyWorldsProgress.inMemory();
     addTearDown(soundManager.dispose);
+    addTearDown(progress.dispose);
 
-    await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
+    await tester.pumpWidget(
+      TinyWorldsApp(soundManager: soundManager, progress: progress),
+    );
     await tester.pump(const Duration(milliseconds: 200));
 
     // Tap Ocean Boats card.
@@ -191,10 +210,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    // Top bar & 2x3 deck should be visible and anchored near top.
+    // Top bar, treasure map strip & 2x3 deck should be visible.
     final buildFinder = find.byKey(const ValueKey('btn-build-boat'));
     expect(buildFinder, findsOneWidget);
     expect(tester.getTopLeft(buildFinder).dy, lessThan(80));
+    expect(find.byKey(const ValueKey('boat-quest-strip')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-boat-sail')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-boat-cannon')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-boat-scoop')), findsOneWidget);
@@ -223,6 +243,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('btn-sail-custom-boat')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(progress.boatDesign.hullIndex, 2);
+    expect(progress.boatDesign.sailIndex, 3);
+    expect(progress.boatDesign.captainIndex, 1);
+    expect(progress.boatDesign.wakeIndex, 7);
 
     // Tap all 6 captain buttons and underwater world canvas without errors!
     await tester.tap(find.byKey(const ValueKey('btn-boat-sail')));
@@ -239,5 +263,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Ocean Boats'), findsOneWidget);
+  });
+
+  testWidgets('Hub renders progress badge with zero overflow at compact 400x720',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final soundManager = SoundManager(enabled: false);
+    final progress = TinyWorldsProgress.inMemory()
+      ..addStars(42)
+      ..recordRocketMissionComplete(bonusStars: 3)
+      ..recordTrainRouteComplete(bonusStars: 3);
+    addTearDown(soundManager.dispose);
+    addTearDown(progress.dispose);
+
+    await tester.pumpWidget(
+      TinyWorldsApp(soundManager: soundManager, progress: progress),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byKey(const ValueKey('hub-progress-badge')), findsOneWidget);
+    expect(find.text('48'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

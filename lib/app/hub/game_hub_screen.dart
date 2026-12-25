@@ -4,17 +4,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/audio/sound_manager.dart';
 import '../../core/game_registry.dart';
+import '../../core/storage/progress_store.dart';
 import '../../core/widgets/top_bar_controls.dart';
+import '../../games/rocket_adventure/models/planet_world.dart';
 import 'game_card_widget.dart';
 
 /// Playful storybook launcher screen for Tiny Worlds.
 ///
-/// Features one huge impossible-to-miss hero card for Rocket Adventure plus
-/// charming "Soon!" teaser tiles that playfully wiggle when tapped.
+/// Features animated hero cards for all playable mini-games, a live progress
+/// badge across worlds, and charming "Soon!" teaser tiles that playfully
+/// wiggle when tapped.
 class GameHubScreen extends StatefulWidget {
-  const GameHubScreen({super.key, required this.soundManager});
+  const GameHubScreen({
+    super.key,
+    required this.soundManager,
+    this.progress,
+  });
 
   final SoundManager soundManager;
+
+  /// Optional injectable persistent progress store (defaults to in-memory).
+  final TinyWorldsProgress? progress;
 
   @override
   State<GameHubScreen> createState() => _GameHubScreenState();
@@ -23,6 +33,8 @@ class GameHubScreen extends StatefulWidget {
 class _GameHubScreenState extends State<GameHubScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _bgController;
+  late final TinyWorldsProgress _progress;
+  late final bool _ownsProgress;
 
   @override
   void initState() {
@@ -31,11 +43,21 @@ class _GameHubScreenState extends State<GameHubScreen>
       vsync: this,
       duration: const Duration(seconds: 12),
     )..repeat();
+    if (widget.progress != null) {
+      _progress = widget.progress!;
+      _ownsProgress = false;
+    } else {
+      _progress = TinyWorldsProgress.inMemory();
+      _ownsProgress = true;
+    }
   }
 
   @override
   void dispose() {
     _bgController.dispose();
+    if (_ownsProgress) {
+      _progress.dispose();
+    }
     super.dispose();
   }
 
@@ -76,7 +98,7 @@ class _GameHubScreenState extends State<GameHubScreen>
         transitionDuration: const Duration(milliseconds: 360),
         pageBuilder: (context, animation, secondaryAnimation) => FadeTransition(
           opacity: animation,
-          child: def.builder(context, widget.soundManager),
+          child: def.builder(context, widget.soundManager, _progress),
         ),
       ),
     );
@@ -158,7 +180,97 @@ class _GameHubScreenState extends State<GameHubScreen>
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 10),
+                          // Cross-game live progress pill (Stars | Trophies | Worlds).
+                          ListenableBuilder(
+                            listenable: _progress,
+                            builder: (context, _) => Container(
+                              key: const ValueKey('hub-progress-badge'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0E1D44)
+                                    .withValues(alpha: 0.48),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: const Color(0xFFFFDE59)
+                                      .withValues(alpha: 0.72),
+                                  width: 2,
+                                ),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      color: Color(0xFFFFDE59),
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${_progress.totalStars}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 1.5,
+                                      height: 14,
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.32),
+                                    ),
+                                    const Icon(
+                                      Icons.emoji_events_rounded,
+                                      color: Color(0xFFFFB74D),
+                                      size: 19,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${_progress.totalMissionsCompleted}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 1.5,
+                                      height: 14,
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.32),
+                                    ),
+                                    const Icon(
+                                      Icons.public_rounded,
+                                      color: Color(0xFF7CE8FF),
+                                      size: 19,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${_progress.visitedPlanets.length}/${PlanetId.values.length}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
                           // Playable game hero cards stacked cleanly!
                           for (int i = 0; i < playableGames.length; i++) ...[
                             if (i > 0) const SizedBox(height: 12),

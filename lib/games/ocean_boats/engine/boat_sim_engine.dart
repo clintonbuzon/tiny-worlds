@@ -10,12 +10,17 @@ import '../models/boat_world.dart';
 /// leaping dolphins, surfable big waves, four magical moods, and interactive
 /// tap-to-play underwater friends and floating toys.
 class BoatSimEngine {
-  BoatSimEngine({int? seed}) : _rng = math.Random(seed) {
+  BoatSimEngine({int? seed, BoatDesign? initialDesign})
+      : _rng = math.Random(seed) {
+    if (initialDesign != null) {
+      state.boatDesign = initialDesign;
+    }
     _populateInitialWorld();
   }
 
   static const double waterlineYFraction = 0.52;
   static const double islandParallax = 0.45;
+  static const double scoopAimRadius = 130.0;
 
   static const double bobbingSpeed = 16.0;
   static const double sailingSpeed = 115.0;
@@ -61,6 +66,7 @@ class BoatSimEngine {
 
   int _nextEntityId = 1;
   int? _scoopTargetId;
+  SillyCatchKind? _scoopSillyTarget;
   bool _bigWaveSplashDone = false;
   double _wakeSpawnAccum = 0.0;
 
@@ -194,6 +200,11 @@ class BoatSimEngine {
         ),
       );
     }
+
+    state.questTargets = _pickQuestTargets();
+    state.questFound = <bool>[false, false, false];
+    state.questCompleted = false;
+    _updateTreasureAlignment();
   }
 
   /// Returns a copy of pending sound cues and clears the queue.
@@ -276,12 +287,15 @@ class BoatSimEngine {
     _emit(BoatSoundCue.waterCannon);
   }
 
-  /// Drops the golden bubble-claw scoop to catch a nearby or surprise treasure.
+  /// Drops the golden bubble-claw scoop aimed beneath the boat.
+  ///
+  /// Locks onto the nearest uncollected treasure within [scoopAimRadius], or
+  /// playfully reels up a silly sea catch if no treasure is lined up below.
   void triggerTreasureScoop() {
     final scoop = state.scoopLine;
-    // Complete an in-flight scoop cleanly so repeated taps never lose treasure.
+    // Complete an in-flight scoop cleanly so repeated taps never lose progress.
     if (scoop.active && !scoop.hasGrabbed) {
-      _grabScoopTreasure(scoop);
+      _completePendingScoopGrab(scoop);
     }
 
     UnderwaterTreasure? target;
@@ -289,36 +303,69 @@ class BoatSimEngine {
     for (final treasure in state.treasures) {
       if (treasure.collected) continue;
       final d = (treasure.worldX - state.distance).abs();
-      if (d <= 260.0 && d < bestDist) {
+      if (d <= scoopAimRadius && d < bestDist) {
         bestDist = d;
         target = treasure;
       }
     }
 
-    if (target == null) {
-      final surprise = UnderwaterTreasure(
-        id: _nextEntityId++,
-        kind: TreasureKind.values[_rng.nextInt(TreasureKind.values.length)],
-        worldX: state.distance + (_rng.nextDouble() - 0.5) * 60.0,
-        depthFrac: 0.48 + _rng.nextDouble() * 0.28,
-        bobPhase: _rng.nextDouble() * math.pi * 2.0,
-        shimmerPhase: _rng.nextDouble() * math.pi * 2.0,
-      );
-      state.treasures.add(surprise);
-      target = surprise;
+    if (target != null) {
+      _scoopTargetId = target.id;
+      _scoopSillyTarget = null;
+      scoop
+        ..active = true
+        ..progress = 0.0
+        ..depthProgress = 0.0
+        ..caughtKind = target.kind
+        ..caughtSilly = null
+        ..targetWorldX = target.worldX
+        ..targetDepthFrac = target.depthFrac
+        ..hasGrabbed = false;
+    } else {
+      final silly = SillyCatchKind.values[_rng.nextInt(SillyCatchKind.values.length)];
+      _scoopTargetId = null;
+      _scoopSillyTarget = silly;
+      scoop
+        ..active = true
+        ..progress = 0.0
+        ..depthProgress = 0.0
+        ..caughtKind = null
+        ..caughtSilly = silly
+        ..targetWorldX = state.distance
+        ..targetDepthFrac = 0.62
+        ..hasGrabbed = false;
     }
 
-    _scoopTargetId = target.id;
-    scoop
-      ..active = true
-      ..progress = 0.0
-      ..depthProgress = 0.0
-      ..caughtKind = target.kind
-      ..targetWorldX = target.worldX
-      ..targetDepthFrac = target.depthFrac
-      ..hasGrabbed = false;
-
     _emit(BoatSoundCue.boing);
+  }
+
+  /// Starts a fresh 3-item Treasure Map quest while preserving the boat design.
+  void startNewQuest() {
+    state.questTargets = _pickQuestTargets(previous: state.questTargets);
+    state.questFound = <bool>[false, false, false];
+    state.questCompleted = false;
+
+    for (int i = 0; i < 2; i++) {
+      final offset = i == 0
+          ? 160.0 + _rng.nextDouble() * 140.0
+          : 320.0 + _rng.nextDouble() * 160.0;
+      state.treasures.add(
+        UnderwaterTreasure(
+          id: _nextEntityId++,
+          kind: state.questTargets[i],
+          worldX: state.distance + offset,
+          depthFrac: 0.36 + _rng.nextDouble() * 0.40,
+          bobPhase: _rng.nextDouble() * math.pi * 2.0,
+          shimmerPhase: _rng.nextDouble() * math.pi * 2.0,
+        ),
+      );
+    }
+
+    _updateTreasureAlignment();
+    _spawnSparkleBurst(state.boatScreenXFrac, waterlineYFraction - 0.08, count: 22);
+    state.bannerText = 'NEW TREASURE MAP!';
+    state.bannerTimer = 2.0;
+    _emit(BoatSoundCue.colorMagic);
   }
 
   /// Calls the giant smiling Blue Whale and two playful leaping dolphins.
@@ -476,6 +523,7 @@ class BoatSimEngine {
     _updatePopParticles(dt);
     _updateCreatures(dt);
     _updateTreasures(dt);
+    _updateTreasureAlignment();
     _updateSurfaceToys(dt);
     _updateIslands(dt);
     _updateSeagulls(dt);
@@ -653,7 +701,7 @@ class BoatSimEngine {
       scoop.depthProgress = (scoop.progress / 0.45).clamp(0.0, 1.0);
     } else {
       if (!scoop.hasGrabbed) {
-        _grabScoopTreasure(scoop);
+        _completePendingScoopGrab(scoop);
       }
       scoop.depthProgress = ((1.0 - scoop.progress) / 0.55).clamp(0.0, 1.0);
     }
@@ -664,13 +712,32 @@ class BoatSimEngine {
         ..progress = 0.0
         ..depthProgress = 0.0
         ..caughtKind = null
+        ..caughtSilly = null
         ..hasGrabbed = false;
       _scoopTargetId = null;
+      _scoopSillyTarget = null;
     }
   }
 
-  void _grabScoopTreasure(ScoopLineState scoop) {
+  void _completePendingScoopGrab(ScoopLineState scoop) {
     scoop.hasGrabbed = true;
+    final sparkleY =
+        (waterlineYFraction + 0.14 + scoop.targetDepthFrac * 0.24).clamp(0.55, 0.88);
+
+    final silly = _scoopSillyTarget ?? scoop.caughtSilly;
+    if (silly != null) {
+      scoop.caughtKind = null;
+      scoop.caughtSilly = silly;
+      _scoopTargetId = null;
+      _scoopSillyTarget = null;
+      state.sillyCatchesCount++;
+      state.bannerText = 'HAHA! ${silly.displayName}';
+      state.bannerTimer = 2.4;
+      _spawnFoamBurst(state.boatScreenXFrac, sparkleY, count: 16);
+      _emit(BoatSoundCue.boing);
+      return;
+    }
+
     UnderwaterTreasure? target;
     if (_scoopTargetId != null) {
       for (final treasure in state.treasures) {
@@ -681,25 +748,28 @@ class BoatSimEngine {
       }
     }
 
-    final sparkleY = waterlineYFraction + 0.14 + scoop.targetDepthFrac * 0.24;
     if (target != null) {
       scoop.caughtKind = target.kind;
+      scoop.caughtSilly = null;
       _collectTreasure(
         target,
         sparkleX: state.boatScreenXFrac,
-        sparkleY: sparkleY.clamp(0.55, 0.88),
+        sparkleY: sparkleY,
         fanfare: true,
       );
     } else {
       final kind = scoop.caughtKind ?? TreasureKind.chest;
       scoop.caughtKind = kind;
+      scoop.caughtSilly = null;
+      _scoopTargetId = null;
       state.treasuresCollected++;
       state.bannerText = 'FOUND ${kind.displayName}!';
       state.bannerTimer = 2.4;
-      _spawnSparkleBurst(state.boatScreenXFrac, sparkleY.clamp(0.55, 0.88), count: 18);
+      _spawnSparkleBurst(state.boatScreenXFrac, sparkleY, count: 18);
       _ensureMinimumTreasures();
       _emit(BoatSoundCue.treasureDing);
       _emit(BoatSoundCue.landingFanfare);
+      _recordQuestTreasure(kind);
     }
   }
 
@@ -713,7 +783,9 @@ class BoatSimEngine {
     if (_scoopTargetId == treasure.id && state.scoopLine.active) {
       state.scoopLine.hasGrabbed = true;
       state.scoopLine.caughtKind = treasure.kind;
+      state.scoopLine.caughtSilly = null;
       _scoopTargetId = null;
+      _scoopSillyTarget = null;
     }
 
     state.treasuresCollected++;
@@ -725,6 +797,69 @@ class BoatSimEngine {
     if (fanfare) {
       _emit(BoatSoundCue.landingFanfare);
     }
+    _recordQuestTreasure(treasure.kind);
+  }
+
+  void _recordQuestTreasure(TreasureKind kind) {
+    if (state.questCompleted) return;
+    for (int i = 0; i < state.questTargets.length && i < state.questFound.length; i++) {
+      if (!state.questFound[i] && state.questTargets[i] == kind) {
+        state.questFound[i] = true;
+        break;
+      }
+    }
+
+    if (state.questTargets.isNotEmpty &&
+        state.questTargets.length == state.questFound.length &&
+        state.questFound.every((f) => f)) {
+      state.questCompleted = true;
+      state.questsCompletedCount++;
+      triggerWhaleShow();
+      _spawnSparkleBurst(0.5, 0.36, count: 28);
+      _spawnSparkleBurst(state.boatScreenXFrac, waterlineYFraction - 0.08, count: 20);
+      state.bannerText = 'TREASURE MAP COMPLETE! ★★★';
+      state.bannerTimer = 3.2;
+      _emit(BoatSoundCue.landingFanfare);
+    }
+  }
+
+  List<TreasureKind> _pickQuestTargets({List<TreasureKind>? previous}) {
+    final pool = List<TreasureKind>.from(TreasureKind.values);
+    pool.shuffle(_rng);
+    final picked = pool.sublist(0, 3);
+    if (previous != null &&
+        previous.length == 3 &&
+        picked.every((k) => previous.contains(k))) {
+      final remaining = pool.sublist(3);
+      if (remaining.isNotEmpty) {
+        picked[0] = remaining.first;
+      }
+    }
+    return picked;
+  }
+
+  List<TreasureKind> _unfoundQuestKinds() {
+    final needed = <TreasureKind>[];
+    for (int i = 0; i < state.questTargets.length && i < state.questFound.length; i++) {
+      if (!state.questFound[i]) {
+        needed.add(state.questTargets[i]);
+      }
+    }
+    return needed;
+  }
+
+  TreasureKind _pickTreasureKind() {
+    final unfound = _unfoundQuestKinds();
+    if (unfound.isNotEmpty && _rng.nextDouble() < 0.7) {
+      return unfound[_rng.nextInt(unfound.length)];
+    }
+    return TreasureKind.values[_rng.nextInt(TreasureKind.values.length)];
+  }
+
+  void _updateTreasureAlignment() {
+    state.treasureAlignedBelow = state.treasures.any(
+      (t) => !t.collected && (t.worldX - state.distance).abs() <= scoopAimRadius,
+    );
   }
 
   void _spawnReplacementTreasureAhead() {
@@ -737,7 +872,7 @@ class BoatSimEngine {
     state.treasures.add(
       UnderwaterTreasure(
         id: _nextEntityId++,
-        kind: TreasureKind.values[_rng.nextInt(TreasureKind.values.length)],
+        kind: _pickTreasureKind(),
         worldX: farthestX + 180.0 + _rng.nextDouble() * 140.0,
         depthFrac: 0.30 + _rng.nextDouble() * 0.52,
         bobPhase: _rng.nextDouble() * math.pi * 2.0,
@@ -845,7 +980,7 @@ class BoatSimEngine {
       if (t.worldX < state.distance - 680.0 && t.id != _scoopTargetId) {
         t.worldX = farthestX + 180.0 + _rng.nextDouble() * 140.0;
         t.depthFrac = 0.30 + _rng.nextDouble() * 0.52;
-        t.kind = TreasureKind.values[_rng.nextInt(TreasureKind.values.length)];
+        t.kind = _pickTreasureKind();
         farthestX = t.worldX;
       }
     }
