@@ -8,7 +8,7 @@ import '../models/rocket_state.dart';
 
 /// Draws the sky-to-space backdrop, planet-specific low-altitude celestial
 /// backdrops, twinkling stars, nebula wisps, shooting stars, interactive space
-/// neighbor planets (Earth, Moon, Mars, Saturn), the glowing curved horizon
+/// neighbor planets (all 9 Solar System worlds), the glowing curved horizon
 /// globe receding below in outer space, and the rainbow warp tunnel effect.
 class SkySpacePainter {
   static void paint(Canvas canvas, Size size, RocketState state) {
@@ -55,9 +55,10 @@ class SkySpacePainter {
     final Color mid;
     final Color bottom;
 
-    if (theme.id == PlanetId.moon) {
-      // Moon already has a deep starry night sky down to the surface, so blend
-      // directly into velvety outer space without brightening through twilight.
+    if (theme.id == PlanetId.moon || theme.id == PlanetId.mercury) {
+      // Moon and Mercury already have starry skies down to the surface, so
+      // blend directly into velvety outer space without brightening through
+      // twilight.
       if (alt <= 520) {
         final u = (alt / 520.0).clamp(0.0, 1.0);
         top = Color.lerp(baseTop, deepTop, u)!;
@@ -74,14 +75,31 @@ class SkySpacePainter {
       final Color twiMid;
       final Color twiBottom;
       switch (theme.id) {
+        case PlanetId.venus:
+          twiTop = const Color(0xFF47254D);
+          twiMid = const Color(0xFF8C493E);
+          twiBottom = const Color(0xFFD98752);
         case PlanetId.mars:
           twiTop = const Color(0xFF33215A);
           twiMid = const Color(0xFF5D3A82);
           twiBottom = const Color(0xFF9369A6);
+        case PlanetId.jupiter:
+          twiTop = const Color(0xFF2B1A4F);
+          twiMid = const Color(0xFF6B3A63);
+          twiBottom = const Color(0xFFAD6D68);
         case PlanetId.saturn:
           twiTop = const Color(0xFF281D5E);
           twiMid = const Color(0xFF5C3A85);
           twiBottom = const Color(0xFF9C6AA0);
+        case PlanetId.uranus:
+          twiTop = const Color(0xFF102A5C);
+          twiMid = const Color(0xFF235C8E);
+          twiBottom = const Color(0xFF58A6BA);
+        case PlanetId.neptune:
+          twiTop = const Color(0xFF0A1447);
+          twiMid = const Color(0xFF1A2D7D);
+          twiBottom = const Color(0xFF355AC2);
+        case PlanetId.mercury:
         case PlanetId.earth:
         case PlanetId.moon:
           twiTop = const Color(0xFF1A2B7A);
@@ -128,7 +146,11 @@ class SkySpacePainter {
     PlanetTheme theme,
   ) {
     final spaceAlpha = ((alt - 480) / 260.0).clamp(0.0, 1.0) * 0.24;
-    final baseAlpha = theme.id == PlanetId.moon ? 0.09 : 0.0;
+    final baseAlpha = switch (theme.id) {
+      PlanetId.moon => 0.09,
+      PlanetId.mercury => 0.07,
+      _ => 0.0,
+    };
     final alpha = math.max(spaceAlpha, baseAlpha);
     if (alpha <= 0.01) return;
 
@@ -167,12 +189,23 @@ class SkySpacePainter {
     PlanetTheme theme,
   ) {
     final double visibility;
-    if (theme.id == PlanetId.moon) {
+    final bool isOuterGiant = theme.id == PlanetId.jupiter ||
+        theme.id == PlanetId.saturn ||
+        theme.id == PlanetId.uranus ||
+        theme.id == PlanetId.neptune;
+    if (theme.id == PlanetId.moon || theme.id == PlanetId.mercury) {
       // Twinkling stars stay visible all the way down to altitude == 0.
       visibility = 1.0;
-    } else if (theme.id == PlanetId.saturn) {
+    } else if (isOuterGiant) {
       final altVis = ((state.altitude - 180.0) / 290.0).clamp(0.0, 1.0);
-      visibility = math.max(0.36, altVis);
+      final floor = switch (theme.id) {
+        PlanetId.jupiter => 0.30,
+        PlanetId.saturn => 0.36,
+        PlanetId.uranus => 0.38,
+        PlanetId.neptune => 0.46,
+        _ => 0.32,
+      };
+      visibility = math.max(floor, altVis);
     } else {
       visibility = ((state.altitude - 230.0) / 240.0).clamp(0.0, 1.0);
     }
@@ -183,13 +216,13 @@ class SkySpacePainter {
       final twinkle = 0.45 + 0.55 * math.sin(state.elapsedTime * 2.8 + dot.phase);
       final yOffset = ((state.altitude * 0.14) % 100) / 100.0;
       final yFrac = (dot.yFraction + yOffset * 0.18) % 0.92;
-      // On Saturn at low altitude, let upper-sky stars softly sparkle brightest.
-      final saturnBand = theme.id == PlanetId.saturn && state.altitude < 280
+      // On gas/ice giants at low altitude, upper-sky stars sparkle brightest.
+      final bandFade = isOuterGiant && state.altitude < 280
           ? (1.0 - (yFrac * 0.85)).clamp(0.28, 1.0)
           : 1.0;
       final pos = Offset(dot.xFraction * size.width, yFrac * size.height);
       p.color = Color(dot.colorArgb)
-          .withValues(alpha: (visibility * twinkle * saturnBand).clamp(0.0, 1.0));
+          .withValues(alpha: (visibility * twinkle * bandFade).clamp(0.0, 1.0));
       canvas.drawCircle(pos, dot.radius, p);
     }
   }
@@ -236,15 +269,401 @@ class SkySpacePainter {
     final fade = (1.0 - (alt - 260) / 220.0).clamp(0.0, 1.0);
 
     switch (theme.id) {
+      case PlanetId.mercury:
+        _paintMercuryBigSun(canvas, size, alt, t, fade);
+      case PlanetId.venus:
+        _paintVenusGoldenHaze(canvas, size, alt, t, fade);
       case PlanetId.earth:
         _paintSmilingSun(canvas, size, alt, t, fade, isMars: false);
       case PlanetId.mars:
         _paintSmilingSun(canvas, size, alt, t, fade, isMars: true);
       case PlanetId.moon:
         _paintEarthInMoonSky(canvas, size, alt, t, fade);
+      case PlanetId.jupiter:
+        _paintJupiterSkyBackdrop(canvas, size, alt, t, fade);
       case PlanetId.saturn:
         _paintSaturnSkyRings(canvas, size, alt, t, fade);
+      case PlanetId.uranus:
+        _paintUranusSkyBackdrop(canvas, size, alt, t, fade);
+      case PlanetId.neptune:
+        _paintNeptuneSkyBackdrop(canvas, size, alt, t, fade);
     }
+  }
+
+  /// Huge bright smiling golden Sun blazing in Mercury's starry sky!
+  static void _paintMercuryBigSun(
+    Canvas canvas,
+    Size size,
+    double alt,
+    double t,
+    double fade,
+  ) {
+    const sunRadius = 56.0;
+    final sunCenter = Offset(
+      size.width * 0.74,
+      size.height * 0.22 + alt * size.height * 0.0013,
+    );
+    canvas.save();
+    canvas.translate(sunCenter.dx, sunCenter.dy);
+
+    canvas.drawCircle(
+      Offset.zero,
+      108,
+      Paint()
+        ..color = const Color(0xFFFFD86B).withValues(alpha: 0.42 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 32),
+    );
+    canvas.save();
+    canvas.rotate(t * 0.22);
+    final rayPaint = Paint()
+      ..color = const Color(0xFFFFDF73).withValues(alpha: 0.85 * fade)
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 12; i++) {
+      final a = i * (math.pi * 2 / 12);
+      canvas.drawLine(
+        Offset(math.cos(a) * 63, math.sin(a) * 63),
+        Offset(math.cos(a) * 86, math.sin(a) * 86),
+        rayPaint,
+      );
+    }
+    canvas.restore();
+
+    canvas.drawCircle(
+      Offset.zero,
+      sunRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFF8BD).withValues(alpha: fade),
+            const Color(0xFFFFC13B).withValues(alpha: fade),
+          ],
+        ).createShader(
+          Rect.fromCircle(center: Offset.zero, radius: sunRadius),
+        ),
+    );
+    final cheek = Paint()
+      ..color = const Color(0xFFFF926E).withValues(alpha: 0.55 * fade);
+    canvas.drawCircle(const Offset(-24, 10), 8.5, cheek);
+    canvas.drawCircle(const Offset(24, 10), 8.5, cheek);
+    final face = Paint()..color = const Color(0xFF7D4500).withValues(alpha: fade);
+    canvas.drawCircle(const Offset(-15, -6), 5.2, face);
+    canvas.drawCircle(const Offset(15, -6), 5.2, face);
+    canvas.drawArc(
+      Rect.fromCenter(center: const Offset(0, 7), width: 32, height: 22),
+      0.15,
+      math.pi - 0.3,
+      false,
+      Paint()
+        ..color = const Color(0xFF7D4500).withValues(alpha: fade)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.restore();
+  }
+
+  /// Soft dreamy warm sun glowing behind pastel-gold atmospheric haze swirls.
+  static void _paintVenusGoldenHaze(
+    Canvas canvas,
+    Size size,
+    double alt,
+    double t,
+    double fade,
+  ) {
+    final shiftY = alt * size.height * 0.0012;
+    final sunCenter = Offset(size.width * 0.52, size.height * 0.24 + shiftY);
+    canvas.drawCircle(
+      sunCenter,
+      96,
+      Paint()
+        ..color = const Color(0xFFFFECAD).withValues(alpha: 0.45 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 36),
+    );
+    canvas.drawCircle(
+      sunCenter,
+      48,
+      Paint()
+        ..color = const Color(0xFFFFF6D1).withValues(alpha: 0.72 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
+    );
+
+    final drift = math.sin(t * 0.4) * 18.0;
+    final hazePaint = Paint()
+      ..color = const Color(0xFFFFE5A6).withValues(alpha: 0.32 * fade)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.34 + drift, size.height * 0.23 + shiftY),
+          width: size.width * 0.78,
+          height: 36,
+        ),
+        const Radius.circular(18),
+      ),
+      hazePaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.68 - drift, size.height * 0.32 + shiftY),
+          width: size.width * 0.74,
+          height: 28,
+        ),
+        const Radius.circular(14),
+      ),
+      Paint()
+        ..color = const Color(0xFFFFCE80).withValues(alpha: 0.28 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+  }
+
+  /// Sweeping pastel caramel/cream cloud ribbons + Io & Europa moons above Jupiter.
+  static void _paintJupiterSkyBackdrop(
+    Canvas canvas,
+    Size size,
+    double alt,
+    double t,
+    double fade,
+  ) {
+    final shiftY = alt * size.height * 0.0011;
+    final drift = math.sin(t * 0.35) * 16.0;
+    final ribbonColors = <Color>[
+      const Color(0xFFFFD8B0),
+      const Color(0xFFE89B74),
+      const Color(0xFFFFEBD6),
+    ];
+    for (int i = 0; i < ribbonColors.length; i++) {
+      final y = size.height * (0.28 + i * 0.11) + shiftY;
+      final path = Path()
+        ..moveTo(-40, y + 10)
+        ..quadraticBezierTo(
+          size.width * 0.32 + drift * (i.isEven ? 1 : -1),
+          y - 26,
+          size.width * 0.68,
+          y + 16,
+        )
+        ..quadraticBezierTo(
+          size.width * 0.9,
+          y + 34,
+          size.width + 40,
+          y - 12,
+        );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = ribbonColors[i].withValues(alpha: 0.26 * fade)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 30
+          ..strokeCap = StrokeCap.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+      );
+    }
+
+    // Two cute glowing moons: Io (golden) and Europa (pale icy blue).
+    final ioCenter = Offset(
+      size.width * 0.72,
+      size.height * 0.18 + shiftY + math.sin(t * 0.9) * 4,
+    );
+    canvas.drawCircle(
+      ioCenter,
+      20,
+      Paint()
+        ..color = const Color(0xFFFFE180).withValues(alpha: 0.32 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.drawCircle(
+      ioCenter,
+      13,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.3, -0.3),
+          colors: [
+            const Color(0xFFFFF5AD).withValues(alpha: fade),
+            const Color(0xFFE8A443).withValues(alpha: fade),
+          ],
+        ).createShader(Rect.fromCircle(center: ioCenter, radius: 13)),
+    );
+
+    final europaCenter = Offset(
+      size.width * 0.86,
+      size.height * 0.25 + shiftY + math.cos(t * 0.8) * 3,
+    );
+    canvas.drawCircle(
+      europaCenter,
+      15,
+      Paint()
+        ..color = const Color(0xFFD6F4FF).withValues(alpha: 0.30 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    canvas.drawCircle(
+      europaCenter,
+      9.5,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.3, -0.3),
+          colors: [
+            const Color(0xFFFFFFFF).withValues(alpha: fade),
+            const Color(0xFF9EC7DE).withValues(alpha: fade),
+          ],
+        ).createShader(Rect.fromCircle(center: europaCenter, radius: 9.5)),
+    );
+  }
+
+  /// Luminous steeply tilted icy-cyan ring arch + soft mint aurora ribbon.
+  static void _paintUranusSkyBackdrop(
+    Canvas canvas,
+    Size size,
+    double alt,
+    double t,
+    double fade,
+  ) {
+    final shiftY = alt * size.height * 0.0014;
+    final shimmer = 0.9 + 0.1 * math.sin(t * 1.7);
+
+    // Soft mint-cyan aurora ribbon across upper sky.
+    final wave = math.sin(t * 0.9) * 18.0;
+    final auroraPath = Path()
+      ..moveTo(-20, size.height * 0.24 + shiftY)
+      ..quadraticBezierTo(
+        size.width * 0.32,
+        size.height * 0.12 + shiftY + wave,
+        size.width * 0.68,
+        size.height * 0.22 + shiftY - wave * 0.7,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.9,
+        size.height * 0.28 + shiftY,
+        size.width + 20,
+        size.height * 0.16 + shiftY,
+      );
+    canvas.drawPath(
+      auroraPath,
+      Paint()
+        ..color = const Color(0xFF7BFFEA).withValues(alpha: 0.30 * fade * shimmer)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 34
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+    );
+
+    // Steeply tilted icy ring arching across Uranus' sky.
+    canvas.save();
+    canvas.translate(size.width * 0.56, size.height * 0.58 + shiftY);
+    canvas.rotate(-0.62);
+    final ringRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: size.width * 2.1,
+      height: size.height * 0.72,
+    );
+    canvas.drawArc(
+      ringRect,
+      math.pi * 1.04,
+      math.pi * 0.92,
+      false,
+      Paint()
+        ..color = const Color(0xFF9FFBFF).withValues(alpha: 0.28 * fade * shimmer)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 36
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+    canvas.drawArc(
+      ringRect,
+      math.pi * 1.04,
+      math.pi * 0.92,
+      false,
+      Paint()
+        ..color = const Color(0xFFD9FFFF).withValues(alpha: 0.52 * fade)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14,
+    );
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: ringRect.width * 0.90,
+        height: ringRect.height * 0.90,
+      ),
+      math.pi * 1.04,
+      math.pi * 0.92,
+      false,
+      Paint()
+        ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.42 * fade)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4,
+    );
+    canvas.restore();
+  }
+
+  /// Glowing icy moon Triton in upper-right sky + shimmering diamond wind streaks.
+  static void _paintNeptuneSkyBackdrop(
+    Canvas canvas,
+    Size size,
+    double alt,
+    double t,
+    double fade,
+  ) {
+    final shiftY = alt * size.height * 0.0012;
+    // Shimmering diagonal/horizontal cyan wind streaks.
+    for (int i = 0; i < 4; i++) {
+      final cycle = (t * 0.35 + i * 0.27) % 1.0;
+      final sx = -0.2 * size.width + cycle * size.width * 1.4;
+      final sy = size.height * (0.18 + i * 0.10) + shiftY;
+      final len = 68.0 + (i % 2) * 34.0;
+      canvas.drawLine(
+        Offset(sx, sy),
+        Offset(sx + len, sy - 6),
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              Colors.transparent,
+              const Color(0xFF91F0FF).withValues(alpha: 0.45 * fade),
+              Colors.transparent,
+            ],
+          ).createShader(Rect.fromLTWH(sx, sy - 8, len, 14))
+          ..strokeWidth = 3.5
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawCircle(
+        Offset(sx + len * 0.6, sy - 3.6),
+        2.6,
+        Paint()..color = Colors.white.withValues(alpha: 0.65 * fade),
+      );
+    }
+
+    // Glowing icy moon Triton.
+    final triton = Offset(
+      size.width * 0.78,
+      size.height * 0.20 + shiftY + math.sin(t * 0.65) * 4,
+    );
+    canvas.drawCircle(
+      triton,
+      36,
+      Paint()
+        ..color = const Color(0xFF99E3FF).withValues(alpha: 0.36 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
+    canvas.drawCircle(
+      triton,
+      24,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.35),
+          colors: [
+            const Color(0xFFF2FCFF).withValues(alpha: fade),
+            const Color(0xFF8ABFE8).withValues(alpha: fade),
+          ],
+        ).createShader(Rect.fromCircle(center: triton, radius: 24)),
+    );
+    canvas.drawCircle(
+      triton.translate(-7, -5),
+      5,
+      Paint()..color = const Color(0xFF6B9EC7).withValues(alpha: 0.45 * fade),
+    );
+    canvas.drawCircle(
+      triton.translate(8, 7),
+      4,
+      Paint()..color = const Color(0xFF6B9EC7).withValues(alpha: 0.40 * fade),
+    );
   }
 
   static void _paintSmilingSun(
@@ -492,24 +911,35 @@ class SkySpacePainter {
       final radius = slotRadii[i];
 
       if (isSpaceFloat) {
+        final hasRingHalo = id == PlanetId.saturn || id == PlanetId.uranus;
         _paintTappableHalo(
           canvas,
           center,
-          id == PlanetId.saturn ? radius * 1.54 : radius + 12.0,
+          hasRingHalo ? radius * 1.54 : radius + 12.0,
           t + i * 1.3,
           vis,
         );
       }
 
       switch (id) {
+        case PlanetId.mercury:
+          _paintMercury(canvas, center, radius, vis);
+        case PlanetId.venus:
+          _paintVenus(canvas, center, radius, vis);
         case PlanetId.earth:
           _paintEarthMini(canvas, center, radius, vis, driftTime: t);
         case PlanetId.moon:
           _paintMoon(canvas, center, radius, vis);
-        case PlanetId.saturn:
-          _paintSaturn(canvas, center, radius * 0.88, vis);
         case PlanetId.mars:
           _paintMars(canvas, center, radius, vis);
+        case PlanetId.jupiter:
+          _paintJupiter(canvas, center, radius, vis);
+        case PlanetId.saturn:
+          _paintSaturn(canvas, center, radius * 0.88, vis);
+        case PlanetId.uranus:
+          _paintUranus(canvas, center, radius * 0.90, vis);
+        case PlanetId.neptune:
+          _paintNeptune(canvas, center, radius, vis);
       }
     }
   }
@@ -888,6 +1318,311 @@ class SkySpacePainter {
     canvas.restore();
   }
 
+  static void _paintMercury(
+    Canvas canvas,
+    Offset center,
+    double r,
+    double alpha,
+  ) {
+    final s = r / 24.0;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawCircle(
+      Offset.zero,
+      r + 8 * s,
+      Paint()
+        ..color = const Color(0xFFFFCF75).withValues(alpha: 0.28 * alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * s),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.35),
+          colors: [
+            const Color(0xFFE6DBD0).withValues(alpha: alpha),
+            const Color(0xFFB8ADA2).withValues(alpha: alpha),
+            const Color(0xFF786C61).withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    final crater = Paint()
+      ..color = const Color(0xFF7A6F63).withValues(alpha: 0.58 * alpha);
+    final rim = Paint()
+      ..color = const Color(0xFFFFECD1).withValues(alpha: 0.50 * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4 * s;
+    for (final c in <List<double>>[
+      [-7, -5, 5.2],
+      [8, -6, 3.8],
+      [6, 7, 5.6],
+      [-8, 8, 3.4],
+    ]) {
+      final pos = Offset(c[0] * s, c[1] * s);
+      canvas.drawCircle(pos, c[2] * s, crater);
+      canvas.drawCircle(pos, c[2] * s, rim);
+    }
+    canvas.restore();
+  }
+
+  static void _paintVenus(
+    Canvas canvas,
+    Offset center,
+    double r,
+    double alpha,
+  ) {
+    final s = r / 26.0;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawCircle(
+      Offset.zero,
+      r + 9 * s,
+      Paint()
+        ..color = const Color(0xFFFFD885).withValues(alpha: 0.30 * alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 11 * s),
+    );
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.32, -0.35),
+          colors: [
+            const Color(0xFFFFE8B0).withValues(alpha: alpha),
+            const Color(0xFFF5B254).withValues(alpha: alpha),
+            const Color(0xFFC26B2B).withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    final bandPaint = Paint()
+      ..color = const Color(0xFFFFEFC7).withValues(alpha: 0.62 * alpha);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(-4 * s, -8 * s), width: r * 2.2, height: 7 * s),
+        Radius.circular(4 * s),
+      ),
+      bandPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(5 * s, 5 * s), width: r * 2.2, height: 6 * s),
+        Radius.circular(3 * s),
+      ),
+      Paint()..color = const Color(0xFFD97E32).withValues(alpha: 0.45 * alpha),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(-2 * s, 14 * s), width: r * 1.9, height: 5 * s),
+        Radius.circular(3 * s),
+      ),
+      bandPaint,
+    );
+    canvas.restore();
+    canvas.restore();
+  }
+
+  static void _paintJupiter(
+    Canvas canvas,
+    Offset center,
+    double r,
+    double alpha,
+  ) {
+    final s = r / 32.0;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawCircle(
+      Offset.zero,
+      r + 10 * s,
+      Paint()
+        ..color = const Color(0xFFFFBD87).withValues(alpha: 0.28 * alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 12 * s),
+    );
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.35),
+          colors: [
+            const Color(0xFFFFE0BD).withValues(alpha: alpha),
+            const Color(0xFFDF8B5C).withValues(alpha: alpha),
+            const Color(0xFF9C4D34).withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    // Horizontal caramel & cream gas bands.
+    canvas.drawRect(
+      Rect.fromLTWH(-r, -19 * s, r * 2, 7 * s),
+      Paint()..color = const Color(0xFFFFEAD4).withValues(alpha: 0.72 * alpha),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-r, -8 * s, r * 2, 8 * s),
+      Paint()..color = const Color(0xFFB85C3E).withValues(alpha: 0.62 * alpha),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-r, 4 * s, r * 2, 9 * s),
+      Paint()..color = const Color(0xFFFFD8B0).withValues(alpha: 0.68 * alpha),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-r, 16 * s, r * 2, 8 * s),
+      Paint()..color = const Color(0xFFA8523A).withValues(alpha: 0.56 * alpha),
+    );
+    // Iconic Great Red Spot!
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(9 * s, 9 * s), width: 17 * s, height: 10 * s),
+      Paint()..color = const Color(0xFFD94A38).withValues(alpha: 0.92 * alpha),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(8 * s, 8 * s), width: 9 * s, height: 5 * s),
+      Paint()..color = const Color(0xFFFF967A).withValues(alpha: 0.68 * alpha),
+    );
+    canvas.restore();
+    canvas.restore();
+  }
+
+  static void _paintUranus(
+    Canvas canvas,
+    Offset center,
+    double r,
+    double alpha,
+  ) {
+    final s = r / 30.0;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(-0.56);
+
+    canvas.drawCircle(
+      Offset.zero,
+      r + 10 * s,
+      Paint()
+        ..color = const Color(0xFF8FFBFF).withValues(alpha: 0.28 * alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 12 * s),
+    );
+
+    final ringRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: r * 3.0,
+      height: r * 0.68,
+    );
+    // Back half of thin icy ring.
+    canvas.drawArc(
+      ringRect,
+      math.pi,
+      math.pi,
+      false,
+      Paint()
+        ..color = const Color(0xFFC7FFFF).withValues(alpha: 0.72 * alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5.5 * s,
+    );
+
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.35),
+          colors: [
+            const Color(0xFFD9FFFF).withValues(alpha: alpha),
+            const Color(0xFF72E2E8).withValues(alpha: alpha),
+            const Color(0xFF349CB5).withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-r, -9 * s, r * 2, 7 * s),
+      Paint()..color = const Color(0xFFE0FFFF).withValues(alpha: 0.45 * alpha),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(-r, 8 * s, r * 2, 6 * s),
+      Paint()..color = const Color(0xFF2889A3).withValues(alpha: 0.34 * alpha),
+    );
+    canvas.restore();
+
+    // Front half of thin icy ring.
+    canvas.drawArc(
+      ringRect,
+      0,
+      math.pi,
+      false,
+      Paint()
+        ..color = const Color(0xFFE8FFFF).withValues(alpha: 0.90 * alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5.5 * s,
+    );
+    canvas.restore();
+  }
+
+  static void _paintNeptune(
+    Canvas canvas,
+    Offset center,
+    double r,
+    double alpha,
+  ) {
+    final s = r / 28.0;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawCircle(
+      Offset.zero,
+      r + 10 * s,
+      Paint()
+        ..color = const Color(0xFF59AFFF).withValues(alpha: 0.34 * alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 12 * s),
+    );
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    canvas.drawCircle(
+      Offset.zero,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.35),
+          colors: [
+            const Color(0xFF78B9FF).withValues(alpha: alpha),
+            const Color(0xFF2B60F0).withValues(alpha: alpha),
+            const Color(0xFF102A80).withValues(alpha: alpha),
+          ],
+        ).createShader(Rect.fromCircle(center: Offset.zero, radius: r)),
+    );
+    // Bright cyan wind swirls.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(-3 * s, -8 * s), width: r * 2.1, height: 5.5 * s),
+        Radius.circular(3 * s),
+      ),
+      Paint()..color = const Color(0xFF8FF5FF).withValues(alpha: 0.68 * alpha),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(5 * s, 3 * s), width: r * 1.9, height: 4.5 * s),
+        Radius.circular(3 * s),
+      ),
+      Paint()..color = const Color(0xFFB8E8FF).withValues(alpha: 0.56 * alpha),
+    );
+    // Deep sapphire storm oval.
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(-6 * s, 10 * s), width: 13 * s, height: 8 * s),
+      Paint()..color = const Color(0xFF0E236E).withValues(alpha: 0.72 * alpha),
+    );
+    canvas.restore();
+    canvas.restore();
+  }
+
   /// Paints the glowing curved horizon globe of the current planet below the
   /// rocket once high enough to look down from orbit.
   static void _paintCurvedHorizonGlobe(
@@ -906,8 +1641,8 @@ class SkySpacePainter {
     final topY = size.height * (1.14 - eased * 0.45); // 1.14h -> 0.69h
     final center = Offset(size.width * 0.5, topY + radius);
 
-    // For Saturn, draw the back arc of the huge golden horizon rings behind
-    // the planet sphere.
+    // For Saturn & Uranus, draw the back arc of the luminous horizon rings
+    // behind the planet sphere.
     if (theme.hasRings) {
       _paintSaturnHorizonRingHalf(
         canvas,
@@ -917,6 +1652,7 @@ class SkySpacePainter {
         reveal,
         t,
         frontHalf: false,
+        isUranus: theme.id == PlanetId.uranus,
       );
     }
 
@@ -960,14 +1696,24 @@ class SkySpacePainter {
 
     final drift = math.sin(t * 0.14) * 28.0;
     switch (theme.id) {
+      case PlanetId.mercury:
+        _paintMercuryHorizonDetails(canvas, size, topY, drift);
+      case PlanetId.venus:
+        _paintVenusHorizonDetails(canvas, size, topY, drift);
       case PlanetId.earth:
         _paintEarthHorizonDetails(canvas, size, topY, drift, t);
       case PlanetId.moon:
         _paintMoonHorizonDetails(canvas, size, topY, drift);
       case PlanetId.mars:
         _paintMarsHorizonDetails(canvas, size, topY, drift);
+      case PlanetId.jupiter:
+        _paintJupiterHorizonDetails(canvas, size, topY, drift);
       case PlanetId.saturn:
         _paintSaturnHorizonDetails(canvas, size, topY, drift);
+      case PlanetId.uranus:
+        _paintUranusHorizonDetails(canvas, size, topY, drift);
+      case PlanetId.neptune:
+        _paintNeptuneHorizonDetails(canvas, size, topY, drift);
     }
 
     // Bright rim highlight on top horizon curve.
@@ -982,7 +1728,7 @@ class SkySpacePainter {
 
     canvas.restore();
 
-    // Front sweep of Saturn's luminous golden rings across the horizon.
+    // Front sweep of Saturn's or Uranus' luminous rings across the horizon.
     if (theme.hasRings) {
       _paintSaturnHorizonRingHalf(
         canvas,
@@ -992,6 +1738,7 @@ class SkySpacePainter {
         reveal,
         t,
         frontHalf: true,
+        isUranus: theme.id == PlanetId.uranus,
       );
     }
   }
@@ -1062,6 +1809,201 @@ class SkySpacePainter {
       Offset(size.width * 0.48 + cd * 0.35, topY + 104),
       0.9,
       cloudPaint,
+    );
+  }
+
+  static void _paintMercuryHorizonDetails(
+    Canvas canvas,
+    Size size,
+    double topY,
+    double drift,
+  ) {
+    final craters = <List<double>>[
+      [0.20, 56, 52, 28],
+      [0.43, 30, 34, 18],
+      [0.64, 72, 58, 32],
+      [0.82, 48, 38, 22],
+      [0.36, 118, 66, 36],
+      [0.72, 130, 46, 24],
+    ];
+    for (final c in craters) {
+      final center = Offset(size.width * c[0] + drift * 0.6, topY + c[1]);
+      final rect = Rect.fromCenter(center: center, width: c[2], height: c[3]);
+      canvas.drawOval(
+        rect,
+        Paint()..color = const Color(0xFF7D7064).withValues(alpha: 0.62),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: center.translate(-2, -2),
+          width: c[2] * 0.72,
+          height: c[3] * 0.68,
+        ),
+        Paint()..color = const Color(0xFF63584D).withValues(alpha: 0.42),
+      );
+      canvas.drawArc(
+        rect,
+        0.15,
+        math.pi - 0.3,
+        false,
+        Paint()
+          ..color = const Color(0xFFFFECD1).withValues(alpha: 0.62)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4,
+      );
+    }
+  }
+
+  static void _paintVenusHorizonDetails(
+    Canvas canvas,
+    Size size,
+    double topY,
+    double drift,
+  ) {
+    final bands = <Map<String, Object>>[
+      {'y': 26.0, 'h': 26.0, 'c': const Color(0xFFFFF2C4), 'a': 0.56},
+      {'y': 64.0, 'h': 28.0, 'c': const Color(0xFFD98134), 'a': 0.45},
+      {'y': 102.0, 'h': 24.0, 'c': const Color(0xFFFFE199), 'a': 0.54},
+      {'y': 142.0, 'h': 32.0, 'c': const Color(0xFFC26C2D), 'a': 0.44},
+    ];
+    for (int i = 0; i < bands.length; i++) {
+      final b = bands[i];
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(
+            size.width * 0.5 + drift * (i.isEven ? 0.6 : -0.6),
+            topY + (b['y'] as double) + 32,
+          ),
+          width: size.width * 1.45,
+          height: (b['h'] as double) * 2.1,
+        ),
+        Paint()..color = (b['c'] as Color).withValues(alpha: b['a'] as double),
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.38 + drift * 0.8, topY + 78),
+        width: 112,
+        height: 26,
+      ),
+      Paint()..color = const Color(0xFFFFF5D4).withValues(alpha: 0.48),
+    );
+  }
+
+  static void _paintJupiterHorizonDetails(
+    Canvas canvas,
+    Size size,
+    double topY,
+    double drift,
+  ) {
+    final bands = <Map<String, Object>>[
+      {'y': 22.0, 'h': 22.0, 'c': const Color(0xFFFFEBD6), 'a': 0.68},
+      {'y': 50.0, 'h': 26.0, 'c': const Color(0xFFC46D5E), 'a': 0.58},
+      {'y': 82.0, 'h': 28.0, 'c': const Color(0xFFFFD8B0), 'a': 0.64},
+      {'y': 116.0, 'h': 30.0, 'c': const Color(0xFFA85438), 'a': 0.55},
+      {'y': 152.0, 'h': 26.0, 'c': const Color(0xFFF5BC94), 'a': 0.58},
+    ];
+    for (final b in bands) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.5, topY + (b['y'] as double) + 36),
+          width: size.width * 1.48,
+          height: (b['h'] as double) * 2.15,
+        ),
+        Paint()..color = (b['c'] as Color).withValues(alpha: b['a'] as double),
+      );
+    }
+    // Iconic swirling Great Red Spot on the horizon globe!
+    final spotCenter = Offset(size.width * 0.60 + drift * 0.85, topY + 94);
+    canvas.drawOval(
+      Rect.fromCenter(center: spotCenter, width: 92, height: 42),
+      Paint()..color = const Color(0xFFD94A38).withValues(alpha: 0.88),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: spotCenter.translate(-6, -3), width: 52, height: 22),
+      Paint()..color = const Color(0xFFFF9B7D).withValues(alpha: 0.65),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: spotCenter.translate(-6, -3), width: 24, height: 10),
+      Paint()..color = const Color(0xFFFFDFC7).withValues(alpha: 0.62),
+    );
+  }
+
+  static void _paintUranusHorizonDetails(
+    Canvas canvas,
+    Size size,
+    double topY,
+    double drift,
+  ) {
+    final bands = <Map<String, Object>>[
+      {'y': 26.0, 'h': 24.0, 'c': const Color(0xFFE8FFFF), 'a': 0.54},
+      {'y': 64.0, 'h': 28.0, 'c': const Color(0xFF4CC6D6), 'a': 0.42},
+      {'y': 108.0, 'h': 26.0, 'c': const Color(0xFFBBFFFF), 'a': 0.46},
+      {'y': 148.0, 'h': 32.0, 'c': const Color(0xFF2F94AD), 'a': 0.40},
+    ];
+    for (final b in bands) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.5, topY + (b['y'] as double) + 34),
+          width: size.width * 1.44,
+          height: (b['h'] as double) * 2.1,
+        ),
+        Paint()..color = (b['c'] as Color).withValues(alpha: b['a'] as double),
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * 0.34 + drift * 0.7, topY + 86),
+        width: 86,
+        height: 22,
+      ),
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: 0.42),
+    );
+  }
+
+  static void _paintNeptuneHorizonDetails(
+    Canvas canvas,
+    Size size,
+    double topY,
+    double drift,
+  ) {
+    final bands = <Map<String, Object>>[
+      {'y': 28.0, 'h': 22.0, 'c': const Color(0xFF7BE8FF), 'a': 0.48},
+      {'y': 64.0, 'h': 28.0, 'c': const Color(0xFF1A3DA8), 'a': 0.52},
+      {'y': 104.0, 'h': 24.0, 'c': const Color(0xFF66B5FF), 'a': 0.46},
+      {'y': 146.0, 'h': 32.0, 'c': const Color(0xFF0E2578), 'a': 0.52},
+    ];
+    for (final b in bands) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.5, topY + (b['y'] as double) + 34),
+          width: size.width * 1.46,
+          height: (b['h'] as double) * 2.1,
+        ),
+        Paint()..color = (b['c'] as Color).withValues(alpha: b['a'] as double),
+      );
+    }
+    // Bright cyan wind streak ribbons.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(size.width * 0.68 + drift * 0.9, topY + 58),
+          width: 120,
+          height: 12,
+        ),
+        const Radius.circular(6),
+      ),
+      Paint()..color = const Color(0xFFC2F7FF).withValues(alpha: 0.62),
+    );
+    // Deep sapphire Great Dark Spot + bright companion cloud oval.
+    final storm = Offset(size.width * 0.36 + drift * 0.75, topY + 98);
+    canvas.drawOval(
+      Rect.fromCenter(center: storm, width: 84, height: 36),
+      Paint()..color = const Color(0xFF091B5E).withValues(alpha: 0.76),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: storm.translate(22, -16), width: 46, height: 14),
+      Paint()..color = const Color(0xFFD6FAFF).withValues(alpha: 0.68),
     );
   }
 
@@ -1217,18 +2159,25 @@ class SkySpacePainter {
     double reveal,
     double t, {
     required bool frontHalf,
+    bool isUranus = false,
   }) {
     canvas.save();
     canvas.translate(center.dx, center.dy - radius * 0.72);
-    canvas.rotate(-0.18);
+    canvas.rotate(isUranus ? -0.44 : -0.18);
 
     final ringRect = Rect.fromCenter(
       center: Offset.zero,
-      width: radius * 2.65,
-      height: radius * 0.64,
+      width: radius * (isUranus ? 2.55 : 2.65),
+      height: radius * (isUranus ? 0.54 : 0.64),
     );
     final startAngle = frontHalf ? 0.0 : math.pi;
     final shimmer = 0.9 + 0.1 * math.sin(t * 1.8);
+    final auraColor =
+        isUranus ? const Color(0xFF9FFBFF) : const Color(0xFFFFE49E);
+    final mainColor =
+        isUranus ? const Color(0xFFC7FFFF) : const Color(0xFFFFDF9B);
+    final stripeColor =
+        isUranus ? const Color(0xFFFFFFFF) : const Color(0xFFFFF8DC);
 
     // Outer glow aura.
     canvas.drawArc(
@@ -1237,25 +2186,24 @@ class SkySpacePainter {
       math.pi,
       false,
       Paint()
-        ..color = const Color(0xFFFFE49E)
+        ..color = auraColor
             .withValues(alpha: (frontHalf ? 0.36 : 0.24) * reveal * shimmer)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 38
+        ..strokeWidth = isUranus ? 26 : 38
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
     );
-    // Main golden ring band.
+    // Main ring band.
     canvas.drawArc(
       ringRect,
       startAngle,
       math.pi,
       false,
       Paint()
-        ..color = const Color(0xFFFFDF9B)
-            .withValues(alpha: (frontHalf ? 0.76 : 0.50) * reveal)
+        ..color = mainColor.withValues(alpha: (frontHalf ? 0.76 : 0.50) * reveal)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 24,
+        ..strokeWidth = isUranus ? 13 : 24,
     );
-    // Crisp bright cream center highlight stripe.
+    // Crisp bright center highlight stripe.
     canvas.drawArc(
       Rect.fromCenter(
         center: Offset.zero,
@@ -1266,10 +2214,10 @@ class SkySpacePainter {
       math.pi,
       false,
       Paint()
-        ..color = const Color(0xFFFFF8DC)
-            .withValues(alpha: (frontHalf ? 0.80 : 0.45) * reveal)
+        ..color =
+            stripeColor.withValues(alpha: (frontHalf ? 0.80 : 0.45) * reveal)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 6,
+        ..strokeWidth = isUranus ? 4 : 6,
     );
 
     canvas.restore();

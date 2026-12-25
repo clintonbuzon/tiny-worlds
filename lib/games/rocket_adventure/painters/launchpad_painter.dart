@@ -6,9 +6,9 @@ import '../models/planet_world.dart';
 import '../models/rocket_state.dart';
 
 /// Paints the planet-themed rolling hills or cloud floor, charming surface
-/// props (daisies, lunar pebbles, purple Mars crystals & smiling rover),
-/// launchpad/floating sky-dock, and cute launch tower at the bottom of the
-/// flight world.
+/// props (daisies, lunar pebbles, sun-crystals, bubbling Venus pools, purple
+/// Mars crystals & smiling rover, Neptune diamond sparkles), launchpad /
+/// floating sky-dock, and cute launch tower at the bottom of the flight world.
 class LaunchpadPainter {
   static void paint(Canvas canvas, Size size, RocketState state) {
     final groundY = RocketState.worldToScreenY(
@@ -26,6 +26,12 @@ class LaunchpadPainter {
     final theme = PlanetTheme.of(state.currentPlanet);
 
     switch (theme.id) {
+      case PlanetId.mercury:
+        _paintRollingHills(canvas, size, groundY, theme);
+        _paintMercuryCratersAndCrystals(canvas, size, cx, groundY, t);
+      case PlanetId.venus:
+        _paintRollingHills(canvas, size, groundY, theme);
+        _paintVenusPools(canvas, size, cx, groundY, t);
       case PlanetId.earth:
         _paintRollingHills(canvas, size, groundY, theme);
         _paintEarthDaisies(canvas, size, cx, groundY);
@@ -35,17 +41,46 @@ class LaunchpadPainter {
       case PlanetId.mars:
         _paintMarsMesas(canvas, size, groundY, theme);
         _paintMarsCrystals(canvas, size, cx, groundY, t);
+      case PlanetId.jupiter:
+        _paintCloudHills(
+          canvas,
+          size,
+          groundY,
+          theme,
+          altFarColor: const Color(0xFFB8634B),
+          highlightColor: const Color(0xFFFFEBD6),
+          stripeColor: const Color(0xFFC46D5E),
+        );
       case PlanetId.saturn:
         _paintSaturnCloudHills(canvas, size, groundY, theme);
+      case PlanetId.uranus:
+        _paintCloudHills(
+          canvas,
+          size,
+          groundY,
+          theme,
+          altFarColor: const Color(0xFF7CE8EE),
+          highlightColor: const Color(0xFFE8FFFF),
+        );
+      case PlanetId.neptune:
+        _paintCloudHills(
+          canvas,
+          size,
+          groundY,
+          theme,
+          altFarColor: const Color(0xFF1F47B8),
+          highlightColor: const Color(0xFFA8D4FF),
+        );
+        _paintNeptuneSparkles(canvas, size, cx, groundY, t);
     }
 
     // Little launch tower next to the rocket.
     _paintLaunchTower(canvas, Offset(cx - 72, groundY), t, theme);
 
-    // Launchpad base (classic concrete pad, lunar pad, Mars pad, or Saturn
-    // floating golden-rainbow sky-dock).
+    // Launchpad base (classic concrete pad, lunar pad, Mars pad, or themed
+    // floating sky-dock for gas & ice giants).
     if (theme.hasFloatingPad) {
-      _paintSaturnFloatingPad(canvas, cx, groundY, t);
+      _paintSaturnFloatingPad(canvas, cx, groundY, t, theme);
     } else {
       _paintGroundLaunchpad(canvas, cx, groundY, theme);
     }
@@ -452,6 +487,280 @@ class LaunchpadPainter {
     }
   }
 
+  static void _paintMercuryCratersAndCrystals(
+    Canvas canvas,
+    Size size,
+    double cx,
+    double groundY,
+    double t,
+  ) {
+    final craterSpecs = <List<double>>[
+      [-0.40, 20, 48, 15],
+      [-0.22, 44, 34, 11],
+      [0.27, 26, 54, 17],
+      [0.44, 15, 30, 10],
+      [0.06, 46, 38, 13],
+    ];
+    for (final c in craterSpecs) {
+      final rect = Rect.fromCenter(
+        center: Offset(cx + size.width * c[0], groundY + c[1]),
+        width: c[2],
+        height: c[3],
+      );
+      canvas.drawOval(
+        rect,
+        Paint()..color = const Color(0xFF706459).withValues(alpha: 0.56),
+      );
+      canvas.drawArc(
+        rect,
+        0.15,
+        math.pi - 0.3,
+        false,
+        Paint()
+          ..color = const Color(0xFFFFECD1).withValues(alpha: 0.62)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0,
+      );
+    }
+
+    _paintGoldSunCrystalCluster(
+      canvas,
+      Offset(cx - size.width * 0.35, groundY + 14),
+      scale: 0.95,
+      phase: t,
+    );
+    _paintGoldSunCrystalCluster(
+      canvas,
+      Offset(cx + size.width * 0.38, groundY + 26),
+      scale: 0.82,
+      phase: t + 1.4,
+    );
+  }
+
+  static void _paintGoldSunCrystalCluster(
+    Canvas canvas,
+    Offset base, {
+    required double scale,
+    required double phase,
+  }) {
+    final shimmer = 0.55 + 0.45 * math.sin(phase * 3.1);
+    canvas.save();
+    canvas.translate(base.dx, base.dy);
+    canvas.scale(scale);
+    canvas.drawCircle(
+      const Offset(0, -10),
+      19,
+      Paint()
+        ..color = const Color(0xFFFFD86B).withValues(alpha: 0.34 * shimmer)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    _drawCrystalShard(
+      canvas,
+      const Offset(-8, 0),
+      8,
+      18,
+      -0.30,
+      const Color(0xFFE0A44A),
+    );
+    _drawCrystalShard(
+      canvas,
+      const Offset(8, 2),
+      7.5,
+      16,
+      0.34,
+      const Color(0xFFFFD670),
+    );
+    _drawCrystalShard(
+      canvas,
+      const Offset(0, 2),
+      10,
+      25,
+      0.04,
+      const Color(0xFFFFBE4F),
+    );
+    canvas.save();
+    canvas.translate(1, -28);
+    canvas.scale(0.65 + 0.35 * shimmer);
+    _drawMiniStar(canvas, 5.0, 2.1, const Color(0xFFFFF8DC));
+    canvas.restore();
+    canvas.restore();
+  }
+
+  static void _paintVenusPools(
+    Canvas canvas,
+    Size size,
+    double cx,
+    double groundY,
+    double t,
+  ) {
+    final pools = <List<double>>[
+      [-0.36, 22, 54, 15],
+      [0.37, 26, 58, 16],
+      [-0.18, 46, 36, 11],
+    ];
+    for (int i = 0; i < pools.length; i++) {
+      final spec = pools[i];
+      final center = Offset(cx + size.width * spec[0], groundY + spec[1]);
+      final rect = Rect.fromCenter(
+        center: center,
+        width: spec[2],
+        height: spec[3],
+      );
+      canvas.drawOval(
+        rect,
+        Paint()
+          ..color = const Color(0xFFFFD970).withValues(alpha: 0.55)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawOval(
+        rect,
+        Paint()..color = const Color(0xFFFFAE42).withValues(alpha: 0.85),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: center.translate(-3, -1),
+          width: spec[2] * 0.56,
+          height: spec[3] * 0.45,
+        ),
+        Paint()..color = const Color(0xFFFFF0A8).withValues(alpha: 0.72),
+      );
+
+      // Cute rising warm golden bubbles.
+      for (int b = 0; b < 2; b++) {
+        final cycle = (t * 0.85 + i * 0.37 + b * 0.5) % 1.0;
+        final bx = center.dx + (b == 0 ? -9 : 9) + math.sin(t * 2.5 + i + b) * 3;
+        final by = center.dy - 4 - cycle * 24;
+        final br = 3.2 + (1.0 - cycle) * 2.6;
+        canvas.drawCircle(
+          Offset(bx, by),
+          br,
+          Paint()
+            ..color = const Color(0xFFFFEBA8)
+                .withValues(alpha: (1.0 - cycle) * 0.8),
+        );
+      }
+    }
+  }
+
+  static void _paintCloudHills(
+    Canvas canvas,
+    Size size,
+    double groundY,
+    PlanetTheme theme, {
+    required Color altFarColor,
+    required Color highlightColor,
+    Color? stripeColor,
+  }) {
+    final farPaint = Paint()..color = Color(theme.farHillArgb);
+    final farBase = Path()
+      ..moveTo(-20, groundY + 12)
+      ..lineTo(size.width + 20, groundY + 12)
+      ..lineTo(size.width + 20, size.height + 300)
+      ..lineTo(-20, size.height + 300)
+      ..close();
+    canvas.drawPath(farBase, farPaint);
+
+    final farPuffs = <List<double>>[
+      [0.06, -12, 62],
+      [0.24, -28, 72],
+      [0.46, -14, 68],
+      [0.68, -32, 78],
+      [0.88, -18, 66],
+    ];
+    for (int i = 0; i < farPuffs.length; i++) {
+      final p = farPuffs[i];
+      canvas.drawCircle(
+        Offset(size.width * p[0], groundY + p[1]),
+        p[2],
+        Paint()..color = i.isEven ? Color(theme.farHillArgb) : altFarColor,
+      );
+    }
+
+    final nearShader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color(theme.nearHillTopArgb),
+        Color(theme.nearHillBottomArgb),
+      ],
+    ).createShader(Rect.fromLTWH(0, groundY - 26, size.width, 320));
+    final nearPaint = Paint()..shader = nearShader;
+
+    final nearBase = Path()
+      ..moveTo(-20, groundY + 14)
+      ..lineTo(size.width + 20, groundY + 14)
+      ..lineTo(size.width + 20, size.height + 300)
+      ..lineTo(-20, size.height + 300)
+      ..close();
+    canvas.drawPath(nearBase, nearPaint);
+
+    final nearPuffs = <List<double>>[
+      [0.04, 18, 48],
+      [0.20, 12, 52],
+      [0.36, 20, 48],
+      [0.52, 16, 52],
+      [0.68, 18, 50],
+      [0.84, 12, 54],
+      [0.98, 20, 48],
+    ];
+    for (final p in nearPuffs) {
+      final c = Offset(size.width * p[0], groundY + p[1]);
+      canvas.drawCircle(c, p[2], nearPaint);
+      canvas.drawArc(
+        Rect.fromCircle(center: c, radius: p[2] - 4),
+        math.pi * 1.18,
+        math.pi * 0.64,
+        false,
+        Paint()
+          ..color = highlightColor.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4.0
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    if (stripeColor != null) {
+      canvas.drawRect(
+        Rect.fromLTWH(-20, groundY + 34, size.width + 40, 14),
+        Paint()..color = stripeColor.withValues(alpha: 0.36),
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(-20, groundY + 62, size.width + 40, 11),
+        Paint()..color = highlightColor.withValues(alpha: 0.34),
+      );
+    }
+  }
+
+  static void _paintNeptuneSparkles(
+    Canvas canvas,
+    Size size,
+    double cx,
+    double groundY,
+    double t,
+  ) {
+    final spots = <List<double>>[
+      [-0.41, 18, 0.0],
+      [-0.25, 36, 1.3],
+      [0.30, 22, 2.4],
+      [0.44, 12, 3.6],
+      [0.14, 48, 0.9],
+    ];
+    for (final s in spots) {
+      final twinkle = 0.55 + 0.45 * math.sin(t * 3.8 + s[2]);
+      final pos = Offset(cx + size.width * s[0], groundY + s[1]);
+      canvas.save();
+      canvas.translate(pos.dx, pos.dy);
+      canvas.scale(0.65 + 0.55 * twinkle);
+      _drawMiniStar(
+        canvas,
+        7.5,
+        2.4,
+        const Color(0xFFBDF5FF).withValues(alpha: 0.85 * twinkle),
+      );
+      canvas.restore();
+    }
+  }
+
   static void _paintDaisy(Canvas canvas, Offset p, Color petalColor) {
     final petal = Paint()..color = petalColor;
     for (int i = 0; i < 5; i++) {
@@ -472,13 +781,25 @@ class LaunchpadPainter {
     PlanetTheme theme,
   ) {
     final padColor = switch (theme.id) {
+      PlanetId.mercury => const Color(0xFFD6CEC4),
+      PlanetId.venus => const Color(0xFFEBD3B0),
       PlanetId.moon => const Color(0xFFE3E8F2),
       PlanetId.mars => const Color(0xFFC2C9D6),
-      PlanetId.earth || PlanetId.saturn => const Color(0xFFD6DCE5),
+      PlanetId.earth ||
+      PlanetId.jupiter ||
+      PlanetId.saturn ||
+      PlanetId.uranus ||
+      PlanetId.neptune =>
+        const Color(0xFFD6DCE5),
     };
     final stripeColor = switch (theme.id) {
+      PlanetId.mercury => const Color(0xFFFFB74D),
+      PlanetId.venus => const Color(0xFFFF8F3B),
       PlanetId.moon => const Color(0xFF7FA8E8),
       PlanetId.mars => const Color(0xFFFF8F57),
+      PlanetId.jupiter => const Color(0xFFE88F5A),
+      PlanetId.uranus => const Color(0xFF4ADEDE),
+      PlanetId.neptune => const Color(0xFF56A8FF),
       PlanetId.earth || PlanetId.saturn => const Color(0xFFFFC93C),
     };
 
@@ -514,20 +835,84 @@ class LaunchpadPainter {
     );
   }
 
-  /// Magical floating golden-rainbow sky-dock launchpad with glowing cyan/gold
-  /// hover-thruster cones shimmering underneath.
+  /// Magical floating sky-dock launchpad with glowing hover-thruster cones
+  /// shimmering underneath, tinted per gas/ice giant [theme].
   static void _paintSaturnFloatingPad(
     Canvas canvas,
     double cx,
     double groundY,
     double t,
+    PlanetTheme theme,
   ) {
     final shimmer = 0.8 + 0.2 * math.sin(t * 7.5);
+    final (
+      Color coneTop,
+      Color coneBottom,
+      Color nozzleColor,
+      List<Color> bodyColors,
+      List<Color> trimColors,
+      Color shadowColor,
+    ) = switch (theme.id) {
+      PlanetId.jupiter => (
+          const Color(0xFFFFE59E),
+          const Color(0xFFFF8A5C),
+          const Color(0xFF9C4D34),
+          const <Color>[Color(0xFFFFE8C2), Color(0xFFE08B53)],
+          const <Color>[
+            Color(0xFFFF7A52),
+            Color(0xFFFFE199),
+            Color(0xFFD96459),
+            Color(0xFFFFC178),
+          ],
+          const Color(0xFF703020),
+        ),
+      PlanetId.uranus => (
+          const Color(0xFFD9FFFF),
+          const Color(0xFF4CD6E8),
+          const Color(0xFF2A85A3),
+          const <Color>[Color(0xFFE0FFFF), Color(0xFF66D8DE)],
+          const <Color>[
+            Color(0xFF8FFBFF),
+            Color(0xFFFFFFFF),
+            Color(0xFF6BE5C8),
+            Color(0xFF52B8FF),
+          ],
+          const Color(0xFF1D627A),
+        ),
+      PlanetId.neptune => (
+          const Color(0xFFA8F0FF),
+          const Color(0xFF3B7BFF),
+          const Color(0xFF1A3A9E),
+          const <Color>[Color(0xFF75B5FF), Color(0xFF2A59E0)],
+          const <Color>[
+            Color(0xFF64E6FF),
+            Color(0xFF9AC5FF),
+            Color(0xFFB388FF),
+            Color(0xFF47C4FF),
+          ],
+          const Color(0xFF0A1B5C),
+        ),
+      _ => (
+          const Color(0xFF7BFFFA),
+          const Color(0xFFFFE156),
+          const Color(0xFF7A63B8),
+          const <Color>[Color(0xFFFFF1A8), Color(0xFFFFBF47)],
+          const <Color>[
+            Color(0xFFFF6B6B),
+            Color(0xFFFFE156),
+            Color(0xFF6BE585),
+            Color(0xFF56CCF2),
+            Color(0xFFB388FF),
+          ],
+          const Color(0xFF6B42A8),
+        ),
+    };
 
-    // Glowing cyan/gold hover-thruster cones underneath the floating dock.
+    // Glowing hover-thruster cones underneath the floating dock.
     for (final offsetX in <double>[-58, 0, 58]) {
       final tx = cx + offsetX;
-      final coneH = (offsetX == 0 ? 38.0 : 30.0) * (0.9 + 0.14 * math.sin(t * 9.0 + offsetX));
+      final coneH = (offsetX == 0 ? 38.0 : 30.0) *
+          (0.9 + 0.14 * math.sin(t * 9.0 + offsetX));
       final coneW = offsetX == 0 ? 34.0 : 24.0;
       final cone = Path()
         ..moveTo(tx - coneW * 0.45, groundY + 16)
@@ -542,25 +927,31 @@ class LaunchpadPainter {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              const Color(0xFF7BFFFA).withValues(alpha: 0.85 * shimmer),
-              const Color(0xFFFFE156).withValues(alpha: 0.55 * shimmer),
+              coneTop.withValues(alpha: 0.85 * shimmer),
+              coneBottom.withValues(alpha: 0.55 * shimmer),
               Colors.transparent,
             ],
-          ).createShader(Rect.fromLTWH(tx - coneW, groundY + 16, coneW * 2, coneH))
+          ).createShader(
+            Rect.fromLTWH(tx - coneW, groundY + 16, coneW * 2, coneH),
+          )
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
 
       // Bright thruster nozzle rim.
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(tx, groundY + 17), width: coneW * 0.86, height: 7),
+          Rect.fromCenter(
+            center: Offset(tx, groundY + 17),
+            width: coneW * 0.86,
+            height: 7,
+          ),
           const Radius.circular(3.5),
         ),
-        Paint()..color = const Color(0xFF7A63B8),
+        Paint()..color = nozzleColor,
       );
     }
 
-    // Golden floating dock body.
+    // Floating dock body.
     final dockRect = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(cx - 4, groundY + 6), width: 174, height: 22),
       const Radius.circular(11),
@@ -568,35 +959,28 @@ class LaunchpadPainter {
     canvas.drawRRect(
       dockRect,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFF1A8), Color(0xFFFFBF47)],
+          colors: bodyColors,
         ).createShader(dockRect.outerRect),
     );
 
-    // Rainbow glowing trim band across the sky-dock!
+    // Glowing themed trim band across the sky-dock!
     canvas.save();
     canvas.clipRRect(dockRect);
     canvas.drawRect(
       Rect.fromLTWH(cx - 94, groundY + 7, 180, 9),
       Paint()
-        ..shader = const LinearGradient(
-          colors: [
-            Color(0xFFFF6B6B),
-            Color(0xFFFFE156),
-            Color(0xFF6BE585),
-            Color(0xFF56CCF2),
-            Color(0xFFB388FF),
-          ],
-        ).createShader(Rect.fromLTWH(cx - 94, groundY + 7, 180, 9)),
+        ..shader = LinearGradient(colors: trimColors)
+            .createShader(Rect.fromLTWH(cx - 94, groundY + 7, 180, 9)),
     );
     canvas.restore();
 
     // Soft top rim glow + shadow under rocket.
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, groundY - 2), width: 86, height: 11),
-      Paint()..color = const Color(0xFF6B42A8).withValues(alpha: 0.24),
+      Paint()..color = shadowColor.withValues(alpha: 0.24),
     );
     canvas.drawRRect(
       dockRect,
@@ -741,9 +1125,14 @@ class LaunchpadPainter {
     }
 
     final accentColor = switch (theme.id) {
+      PlanetId.mercury => const Color(0xFFFFCF75),
+      PlanetId.venus => const Color(0xFFFFE180),
       PlanetId.moon => const Color(0xFFFFD84D),
       PlanetId.mars => const Color(0xFF69F0AE),
+      PlanetId.jupiter => const Color(0xFFFFC178),
       PlanetId.saturn => const Color(0xFFFFD54F),
+      PlanetId.uranus => const Color(0xFF8FFBFF),
+      PlanetId.neptune => const Color(0xFF64E6FF),
       PlanetId.earth => const Color(0xFFFFC93C),
     };
 
@@ -787,9 +1176,14 @@ class LaunchpadPainter {
       ..close();
 
     final flagColor = switch (theme.id) {
+      PlanetId.mercury => const Color(0xFFFFB74D),
+      PlanetId.venus => const Color(0xFFFF7A52),
       PlanetId.moon => const Color(0xFFFFD54F),
       PlanetId.mars => const Color(0xFF56CCF2),
+      PlanetId.jupiter => const Color(0xFFE55B4D),
       PlanetId.saturn => const Color(0xFFFF85C0),
+      PlanetId.uranus => const Color(0xFF69F0AE),
+      PlanetId.neptune => const Color(0xFF7BE8FF),
       PlanetId.earth => const Color(0xFFFF5252),
     };
     canvas.drawPath(flag, Paint()..color = flagColor);

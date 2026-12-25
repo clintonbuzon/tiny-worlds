@@ -4,11 +4,11 @@
 
 ---
 
-## 🎮 Playable Mini-Games (v0.4.0)
+## 🎮 Playable Mini-Games (v0.5.0)
 
 ### 1. 🚀 Rocket Adventure — Fly to Space & Build Your Rocket!
 - **4-Area Rocket Creator (40 designs):** Mix and match **Nose**, **Body**, **Fins**, and **animated Fire** (10 designs each) with a live preview & Surprise randomizer.
-- **4 Playable Planets:** Warp through a Rainbow Tunnel between **Earth**, **Moon**, **Mars** (with a smiling Mars Rover!), and **Saturn** (floating sky-dock pad!) and collect **Planet Passport** stamps.
+- **All 9 Solar System Destinations:** Swipe the destination strip in space to Rainbow Warp across **Mercury**, **Venus**, **Earth**, **Moon**, **Mars** (with a smiling Mars Rover!), **Jupiter** (with striped clouds & Great Red Spot!), **Saturn** (floating sky-dock pad & glowing rings!), **Uranus** (icy tilted rings!), and **Neptune** (deep sapphire windy skies & diamond sparkles!) and stamp all 9 worlds in your **Planet Passport**.
 - **6 In-Flight Toy Buttons:** **BOOST**, **SPIN**, **HONK**, **POP** (fireworks), **MAGIC** (bubble shield glow), and **DANCE** (Space Disco jingle + music notes + golden star-sunglasses!).
 - **Safe Parachute Landing:** Big pulsing **PARACHUTE!** button + automatic toddler-proof helper parachute so the rocket always lands safely.
 
@@ -20,8 +20,8 @@
   - **TOOT!** blows a warm musical steam-train whistle and blasts a puff of your custom smoke!
   - **POP!** drops colorful floating balloons & star balloons you can tap or jump into!
   - **WORLD!** switches between **Sunny Meadow**, **Beach Boardwalk**, **Snowy Mountain** (falling snow + snowman!), and **Starry Night** (fireflies + glowing headlight cone!).
+  - **Longer Scenic Rides & Auto Station Slowdown:** Longer track stretches packed with bridges and tunnels between stops, plus gentle automatic slowdown & stopping at every station so you never miss a waiting animal friend!
   - **Stations & Animal Friends:** Stop at stations (or tap the waving animal!) so Benny Bear, Bouncy Bunny, Foxy, Panda, Leo Lion, Froggy, Pip Penguin, and Kitty hop aboard your train!
-  - **Bridges & Tunnels:** Cross wooden trestle rivers and zoom through stone mountain tunnels with the headlight beam shining out!
 
 ### 3. ⛵ Ocean Boats — Sail & Splash!
 - **4-Area Boat Builder (40 designs):** Mix and match **Hulls** (10 — Classic Tug, Pirate Ship, Rubber Ducky, Shark Boat, Unicorn Swan, Viking Dragon, Rainbow Ferry, Dino Raft, Ice Cream Boat, Rescue Boat), **Sails & Cabins** (10), **animated waving Captains** (10), and **animated Wake/Splash trails** (10) with a live bobbing wave preview & Surprise randomizer.

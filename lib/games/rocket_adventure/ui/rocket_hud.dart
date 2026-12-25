@@ -8,7 +8,7 @@ import '../models/rocket_state.dart';
 
 /// Toddler-friendly visual HUD overlaid on top of the Rocket Adventure canvas.
 ///
-/// Features oversized tactile buttons, 4-planet destination warping, Rocket
+/// Features oversized tactile buttons, 9-world solar system warping, Rocket
 /// Builder entry, 6 playful in-flight toy buttons, and a Planet Passport.
 class RocketHud extends StatelessWidget {
   const RocketHud({
@@ -757,19 +757,22 @@ class _PlanetDestinationStrip extends StatelessWidget {
           width: 2,
         ),
       ),
-      child: Row(
-        children: [
-          for (int i = 0; i < PlanetId.values.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            Expanded(
-              child: _PlanetChipButton(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (int i = 0; i < PlanetId.values.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              _PlanetChipButton(
                 planet: PlanetId.values[i],
                 isCurrent: PlanetId.values[i] == currentPlanet,
                 onTap: () => onSelectPlanet(PlanetId.values[i]),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -795,6 +798,7 @@ class _PlanetChipButton extends StatelessWidget {
     return BouncyButton(
       key: ValueKey('btn-planet-${planet.name}'),
       color: baseColor,
+      width: 72,
       height: 60,
       borderRadius: 18,
       highlight: !isCurrent,
@@ -865,6 +869,18 @@ class _MiniPlanetOrbPainter extends CustomPainter {
           ..strokeWidth = 3.2,
       );
       canvas.restore();
+    } else if (planet == PlanetId.uranus) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(-0.52);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: r * 2.85, height: r * 0.62),
+        Paint()
+          ..color = const Color(0xFFC8FFFF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.9,
+      );
+      canvas.restore();
     }
 
     canvas.drawCircle(c, r, Paint()..color = Color(theme.globeMidArgb));
@@ -874,21 +890,126 @@ class _MiniPlanetOrbPainter extends CustomPainter {
       Paint()..color = Color(theme.globeHighlightArgb).withValues(alpha: 0.7),
     );
 
-    if (planet == PlanetId.earth) {
-      canvas.drawOval(
-        Rect.fromCenter(center: c.translate(-r * 0.3, -r * 0.1), width: r * 0.9, height: r * 0.55),
-        Paint()..color = const Color(0xFF52D17A),
-      );
-      canvas.drawOval(
-        Rect.fromCenter(center: c.translate(r * 0.35, r * 0.28), width: r * 0.75, height: r * 0.5),
-        Paint()..color = const Color(0xFF47BC6B),
-      );
-    } else if (planet == PlanetId.moon) {
-      canvas.drawCircle(c.translate(-r * 0.3, -r * 0.15), r * 0.22, Paint()..color = const Color(0xFFBFB594));
-      canvas.drawCircle(c.translate(r * 0.32, r * 0.25), r * 0.2, Paint()..color = const Color(0xFFBFB594));
-    } else if (planet == PlanetId.mars) {
-      canvas.drawCircle(c.translate(-r * 0.28, r * 0.18), r * 0.24, Paint()..color = const Color(0xFFB53D20));
+    canvas.save();
+    canvas.clipPath(
+      Path()..addOval(Rect.fromCircle(center: c, radius: r)),
+    );
+    switch (planet) {
+      case PlanetId.mercury:
+        final crater = Paint()..color = const Color(0xFF7D7266);
+        canvas.drawCircle(c.translate(-r * 0.34, -r * 0.14), r * 0.22, crater);
+        canvas.drawCircle(c.translate(r * 0.30, r * 0.24), r * 0.24, crater);
+        canvas.drawCircle(c.translate(r * 0.18, -r * 0.36), r * 0.13, crater);
+      case PlanetId.venus:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: c.translate(0, -r * 0.22),
+              width: r * 2.0,
+              height: r * 0.34,
+            ),
+            Radius.circular(r * 0.2),
+          ),
+          Paint()..color = const Color(0xFFFFE5A6).withValues(alpha: 0.75),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: c.translate(r * 0.1, r * 0.26),
+              width: r * 1.9,
+              height: r * 0.30,
+            ),
+            Radius.circular(r * 0.2),
+          ),
+          Paint()..color = const Color(0xFFD97E32).withValues(alpha: 0.55),
+        );
+      case PlanetId.earth:
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: c.translate(-r * 0.3, -r * 0.1),
+            width: r * 0.9,
+            height: r * 0.55,
+          ),
+          Paint()..color = const Color(0xFF52D17A),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: c.translate(r * 0.35, r * 0.28),
+            width: r * 0.75,
+            height: r * 0.5,
+          ),
+          Paint()..color = const Color(0xFF47BC6B),
+        );
+      case PlanetId.moon:
+        canvas.drawCircle(
+          c.translate(-r * 0.3, -r * 0.15),
+          r * 0.22,
+          Paint()..color = const Color(0xFFBFB594),
+        );
+        canvas.drawCircle(
+          c.translate(r * 0.32, r * 0.25),
+          r * 0.2,
+          Paint()..color = const Color(0xFFBFB594),
+        );
+      case PlanetId.mars:
+        canvas.drawCircle(
+          c.translate(-r * 0.28, r * 0.18),
+          r * 0.24,
+          Paint()..color = const Color(0xFFB53D20),
+        );
+      case PlanetId.jupiter:
+        canvas.drawRect(
+          Rect.fromLTWH(c.dx - r, c.dy - r * 0.52, r * 2, r * 0.28),
+          Paint()..color = const Color(0xFFFFE4C4).withValues(alpha: 0.85),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(c.dx - r, c.dy - r * 0.10, r * 2, r * 0.30),
+          Paint()..color = const Color(0xFFC46442).withValues(alpha: 0.82),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(c.dx - r, c.dy + r * 0.36, r * 2, r * 0.26),
+          Paint()..color = const Color(0xFFFFD6B0).withValues(alpha: 0.78),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: c.translate(r * 0.26, r * 0.18),
+            width: r * 0.58,
+            height: r * 0.34,
+          ),
+          Paint()..color = const Color(0xFFD94A38),
+        );
+      case PlanetId.saturn:
+        canvas.drawRect(
+          Rect.fromLTWH(c.dx - r, c.dy - r * 0.20, r * 2, r * 0.22),
+          Paint()..color = const Color(0xFFFFEAB5).withValues(alpha: 0.52),
+        );
+      case PlanetId.uranus:
+        canvas.drawRect(
+          Rect.fromLTWH(c.dx - r, c.dy - r * 0.25, r * 2, r * 0.24),
+          Paint()..color = const Color(0xFFC7FFFF).withValues(alpha: 0.55),
+        );
+      case PlanetId.neptune:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: c.translate(0, -r * 0.12),
+              width: r * 2.0,
+              height: r * 0.28,
+            ),
+            Radius.circular(r * 0.16),
+          ),
+          Paint()..color = const Color(0xFF7BE8FF).withValues(alpha: 0.72),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: c.translate(-r * 0.24, r * 0.30),
+            width: r * 0.56,
+            height: r * 0.30,
+          ),
+          Paint()..color = const Color(0xFF102A80).withValues(alpha: 0.72),
+        );
     }
+    canvas.restore();
   }
 
   @override
@@ -1180,38 +1301,55 @@ class _LandingBanner extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // 4-planet Passport Stamps row!
+            // 9-world Solar System Passport Stamps!
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(99),
+                borderRadius: BorderRadius.circular(22),
               ),
-              child: Row(
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (int i = 0; i < PlanetId.values.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Opacity(
-                      opacity:
-                          visitedPlanets.contains(PlanetId.values[i]) ? 1.0 : 0.3,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _MiniPlanetOrb(planet: PlanetId.values[i], size: 24),
-                          Icon(
-                            visitedPlanets.contains(PlanetId.values[i])
-                                ? Icons.check_circle_rounded
-                                : Icons.circle_outlined,
-                            color: visitedPlanets.contains(PlanetId.values[i])
-                                ? const Color(0xFF69F0AE)
-                                : Colors.white54,
-                            size: 13,
-                          ),
-                        ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${visitedPlanets.length} / ${PlanetId.values.length} WORLDS',
+                      style: const TextStyle(
+                        color: Color(0xFFFFF2A6),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
                       ),
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final id in PlanetId.values)
+                        Opacity(
+                          opacity: visitedPlanets.contains(id) ? 1.0 : 0.3,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _MiniPlanetOrb(planet: id, size: 24),
+                              Icon(
+                                visitedPlanets.contains(id)
+                                    ? Icons.check_circle_rounded
+                                    : Icons.circle_outlined,
+                                color: visitedPlanets.contains(id)
+                                    ? const Color(0xFF69F0AE)
+                                    : Colors.white54,
+                                size: 13,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),

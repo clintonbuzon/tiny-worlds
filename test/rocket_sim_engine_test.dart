@@ -1,7 +1,12 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_worlds/games/rocket_adventure/engine/rocket_sim_engine.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/planet_world.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/rocket_phase.dart';
+import 'package:tiny_worlds/games/rocket_adventure/painters/launchpad_painter.dart';
+import 'package:tiny_worlds/games/rocket_adventure/painters/sky_space_painter.dart';
+import 'package:tiny_worlds/games/rocket_adventure/painters/world_objects_painter.dart';
 
 void main() {
   void advance(RocketSimEngine engine, double seconds, {double dt = 0.02}) {
@@ -264,5 +269,98 @@ void main() {
     expect(engine.state.astronautMood, AstronautMood.dancing);
     expect(engine.state.musicNotes, isNotEmpty);
     expect(engine.takeSoundCues(), contains(SoundCue.musicJingle));
+  });
+
+  test('solar system defines 9 worlds in outward order with valid circular neighbors', () {
+    expect(PlanetId.values.length, 9);
+    expect(PlanetTheme.all.length, 9);
+    expect(
+      PlanetTheme.all.map((t) => t.id).toList(),
+      PlanetId.values,
+    );
+
+    for (final id in PlanetId.values) {
+      final theme = PlanetTheme.of(id);
+      expect(theme.id, id);
+      final neighbors = PlanetTheme.neighborsOf(id);
+      expect(neighbors.length, 3);
+      expect(neighbors.toSet().length, 3);
+      expect(neighbors, isNot(contains(id)));
+    }
+  });
+
+  test('warping visits all 5 new solar system planets and lands cleanly', () {
+    const newPlanets = <PlanetId>[
+      PlanetId.mercury,
+      PlanetId.venus,
+      PlanetId.jupiter,
+      PlanetId.uranus,
+      PlanetId.neptune,
+    ];
+    final engine = RocketSimEngine(seed: 99);
+    expect(engine.state.currentPlanet, PlanetId.earth);
+    expect(engine.state.visitedPlanets, <PlanetId>{PlanetId.earth});
+
+    for (final dest in newPlanets) {
+      if (engine.state.phase == RocketPhase.onPad) {
+        engine.triggerLaunch();
+        engine.triggerLaunch();
+      } else {
+        engine.triggerPlayAgain();
+        engine.triggerLaunch();
+      }
+      advance(engine, 16.0);
+      expect(engine.state.phase, RocketPhase.spaceFloat);
+
+      engine.travelToPlanet(dest);
+      expect(engine.state.phase, RocketPhase.warping);
+      advance(engine, 40.0);
+      expect(engine.state.phase, RocketPhase.landed);
+      expect(engine.state.currentPlanet, dest);
+      expect(engine.state.visitedPlanets, contains(dest));
+    }
+
+    expect(
+      engine.state.visitedPlanets,
+      containsAll(<PlanetId>[PlanetId.earth, ...newPlanets]),
+    );
+  });
+
+  test('painters render all 9 planets at altitude 0 and 900 without throwing', () {
+    const size = ui.Size(400, 720);
+    for (final planet in PlanetId.values) {
+      for (final alt in <double>[0.0, 900.0]) {
+        final engine = RocketSimEngine(seed: 7);
+        engine.state.currentPlanet = planet;
+        engine.state.targetPlanet = planet;
+        engine.state.altitude = alt;
+        engine.state.elapsedTime = 1.25;
+        engine.state.phase =
+            alt >= 840.0 ? RocketPhase.spaceFloat : RocketPhase.onPad;
+
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder);
+        expect(
+          () {
+            SkySpacePainter.paint(canvas, size, engine.state);
+            LaunchpadPainter.paint(canvas, size, engine.state);
+            WorldObjectsPainter.paintBackgroundLayer(
+              canvas,
+              size,
+              engine.state,
+            );
+            WorldObjectsPainter.paintForegroundParticles(
+              canvas,
+              size,
+              engine.state,
+            );
+          },
+          returnsNormally,
+          reason: 'Painting $planet at altitude $alt threw unexpectedly',
+        );
+        final picture = recorder.endRecording();
+        picture.dispose();
+      }
+    }
   });
 }

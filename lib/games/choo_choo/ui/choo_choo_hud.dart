@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/bouncy_button.dart';
+import '../engine/choo_choo_sim_engine.dart';
 import '../models/train_world.dart';
 
 /// Toddler-friendly conductor HUD overlaid on Choo-Choo Express.
@@ -31,9 +32,15 @@ class ChooChooHud extends StatelessWidget {
   Widget build(BuildContext context) {
     final isStopped = state.speedMode == TrainSpeedMode.stopped;
     final isTurbo = state.speedMode == TrainSpeedMode.turbo;
+    final ahead = state.nextStation != null
+        ? state.nextStation!.worldX - state.distance
+        : double.infinity;
     final nearStation = state.nextStation != null &&
         !state.nextStation!.boarded &&
-        (state.nextStation!.worldX - state.distance).abs() < 340;
+        ahead <= ChooChooSimEngine.stationSlowdownDistance &&
+        ahead >= -40;
+    final showStationPill =
+        state.isStationSlowdown || (nearStation && state.isMoving);
 
     return Stack(
       children: [
@@ -96,10 +103,10 @@ class ChooChooHud extends StatelessWidget {
           ),
 
         // Gentle visual cue when approaching a station with a waiting animal!
-        if (nearStation && state.isMoving)
+        if (showStationPill)
           Positioned(
-            left: 0,
-            right: 0,
+            left: 16,
+            right: 16,
             bottom: 168,
             child: IgnorePointer(
               child: Center(
@@ -109,9 +116,17 @@ class ChooChooHud extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE53935).withValues(alpha: 0.9),
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFF1565C0).withValues(alpha: 0.94),
+                        const Color(0xFF0284C7).withValues(alpha: 0.94),
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: Colors.white, width: 2.5),
+                    border: Border.all(
+                      color: const Color(0xFFFFCA28),
+                      width: 2.5,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.24),
@@ -120,20 +135,31 @@ class ChooChooHud extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.pets_rounded, color: Colors.white, size: 18),
-                      SizedBox(width: 6),
-                      Text(
-                        'STOP FOR FRIEND!',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          state.isStationSlowdown
+                              ? Icons.train_rounded
+                              : Icons.pets_rounded,
+                          color: const Color(0xFFFFDE59),
+                          size: 18,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Text(
+                          state.isStationSlowdown
+                              ? 'SLOWING FOR STATION!'
+                              : 'STOP FOR FRIEND!',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

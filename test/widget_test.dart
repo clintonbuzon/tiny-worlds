@@ -77,6 +77,33 @@ void main() {
     expect(find.byKey(const ValueKey('btn-paint')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-dance')), findsOneWidget);
 
+    // Boost briefly into spaceFloat so the 9-planet horizontal strip appears.
+    // Ticker clamps dt <= 0.05s per frame, so pump in 50ms increments.
+    await tester.tap(find.byKey(const ValueKey('btn-boost')));
+    for (int i = 0; i < 240; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (find.byKey(const ValueKey('btn-planet-earth')).evaluate().isNotEmpty) {
+        break;
+      }
+      if (i % 20 == 0) {
+        await tester.tap(find.byKey(const ValueKey('btn-boost')));
+      }
+    }
+    expect(find.byKey(const ValueKey('btn-planet-earth')), findsOneWidget);
+
+    // Verify all 9 solar system planets can be scrolled to & Jupiter tapped!
+    final neptuneBtn = find.byKey(const ValueKey('btn-planet-neptune'));
+    await tester.ensureVisible(neptuneBtn);
+    await tester.pump();
+    expect(neptuneBtn, findsOneWidget);
+
+    final jupiterBtn = find.byKey(const ValueKey('btn-planet-jupiter'));
+    await tester.ensureVisible(jupiterBtn);
+    await tester.pump();
+    await tester.tap(jupiterBtn);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('JUPITER'), findsOneWidget);
+
     // Return home.
     await tester.tap(find.bySemanticsLabel('Home'));
     await tester.pump();

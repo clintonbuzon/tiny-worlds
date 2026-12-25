@@ -66,9 +66,21 @@ class WorldObjectsPainter {
       final Color topColor;
       final Color bottomColor;
       switch (theme.id) {
+        case PlanetId.venus:
+          topColor = const Color(0xFFFFEFC7).withValues(alpha: 0.90);
+          bottomColor = const Color(0xFFF2B66D).withValues(alpha: 0.82);
         case PlanetId.mars:
           topColor = const Color(0xFFFFDFC7).withValues(alpha: 0.86);
           bottomColor = const Color(0xFFEBAC8A).withValues(alpha: 0.78);
+        case PlanetId.jupiter:
+          topColor = (i.isEven
+                  ? const Color(0xFFFFE6CC)
+                  : const Color(0xFFFFD3AE))
+              .withValues(alpha: 0.90);
+          bottomColor = (i.isEven
+                  ? const Color(0xFFD98B62)
+                  : const Color(0xFFC46D5E))
+              .withValues(alpha: 0.82);
         case PlanetId.saturn:
           topColor = (i.isEven
                   ? const Color(0xFFFFE6F0)
@@ -78,6 +90,19 @@ class WorldObjectsPainter {
                   ? const Color(0xFFDAB8FF)
                   : const Color(0xFFFFC8A2))
               .withValues(alpha: 0.82);
+        case PlanetId.uranus:
+          topColor = (i.isEven
+                  ? const Color(0xFFE6FFFF)
+                  : const Color(0xFFCFFAF8))
+              .withValues(alpha: 0.88);
+          bottomColor = const Color(0xFF83DCE3).withValues(alpha: 0.78);
+        case PlanetId.neptune:
+          topColor = (i.isEven
+                  ? const Color(0xFFB8E1FF)
+                  : const Color(0xFF9AC5FF))
+              .withValues(alpha: 0.86);
+          bottomColor = const Color(0xFF3E78E8).withValues(alpha: 0.80);
+        case PlanetId.mercury:
         case PlanetId.earth:
         case PlanetId.moon:
           topColor = Colors.white.withValues(alpha: 0.96);

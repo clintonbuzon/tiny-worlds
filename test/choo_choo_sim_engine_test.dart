@@ -228,4 +228,114 @@ void main() {
     expect(engine.state.popParticles, isNotEmpty);
     expect(engine.takeSoundCues(), contains(TrainSoundCue.colorMagic));
   });
+
+  test('station spacing and initial leg produce rides over 10 seconds at cruise speed', () {
+    final engine = ChooChooSimEngine(seed: 101);
+    expect(ChooChooSimEngine.stationSpacing, greaterThanOrEqualTo(3000.0));
+    expect(
+      ChooChooSimEngine.initialStationDistance,
+      greaterThanOrEqualTo(2200.0),
+    );
+    final station = engine.state.nextStation!;
+    expect(station.worldX, ChooChooSimEngine.initialStationDistance);
+
+    // Richer initial leg includes 2 bridges and 1 tunnel before first station.
+    final initialBridges = engine.state.bridges
+        .where((b) => b.endX < station.worldX)
+        .toList();
+    final initialTunnels = engine.state.tunnels
+        .where((t) => t.endX < station.worldX)
+        .toList();
+    expect(initialBridges.length, 2);
+    expect(initialTunnels.length, 1);
+
+    engine.triggerGoOrTurbo();
+    expect(engine.state.speedMode, TrainSpeedMode.cruising);
+
+    const dt = 0.02;
+    int steps = 0;
+    while (!station.boarded && steps < 1200) {
+      engine.step(dt);
+      steps++;
+    }
+
+    final elapsedSeconds = steps * dt;
+    expect(station.boarded, isTrue);
+    expect(elapsedSeconds, greaterThan(10.0));
+  });
+
+  test('forced slowdown stops train from full turbo, boards animal, and lets GO depart cleanly', () {
+    final engine = ChooChooSimEngine(seed: 202);
+    final station = engine.state.nextStation!;
+    final waitingAnimal = station.waitingAnimal;
+    final initialPassengers = engine.state.passengers.length;
+
+    // Bring train to full turbo speed well ahead of the slowdown zone.
+    engine.state.distance = station.worldX - 1300.0;
+    engine.triggerGoOrTurbo();
+    engine.triggerGoOrTurbo();
+    expect(engine.state.speedMode, TrainSpeedMode.turbo);
+    advance(engine, 1.4);
+    expect(engine.state.speed, closeTo(ChooChooSimEngine.turboSpeed, 0.5));
+    expect(
+      station.worldX - engine.state.distance,
+      greaterThan(ChooChooSimEngine.stationSlowdownDistance),
+    );
+
+    bool sawSlowdown = false;
+    bool droppedBelowCruiseWhileApproaching = false;
+    bool sawBoardingAnim = false;
+
+    for (int i = 0; i < 400; i++) {
+      engine.step(0.02);
+      if (engine.state.isStationSlowdown) {
+        sawSlowdown = true;
+        if (!station.boarded &&
+            engine.state.speed < ChooChooSimEngine.cruiseSpeed * 0.6) {
+          droppedBelowCruiseWhileApproaching = true;
+        }
+      }
+      if (engine.state.boardingAnim != null) {
+        sawBoardingAnim = true;
+      }
+    }
+
+    expect(sawSlowdown, isTrue);
+    expect(droppedBelowCruiseWhileApproaching, isTrue);
+    expect(sawBoardingAnim, isTrue);
+    expect(engine.state.speedMode, TrainSpeedMode.stopped);
+    expect(engine.state.speed, 0.0);
+    expect(engine.state.distance, lessThan(station.worldX + 80.0));
+    expect(station.boarded, isTrue);
+    expect(engine.state.isStationSlowdown, isFalse);
+    expect(engine.state.passengers.length, initialPassengers + 1);
+    expect(engine.state.passengers.last, waitingAnimal);
+
+    // Once boarded, GO! pulls cleanly out of the station with zero delay.
+    final departureStart = engine.state.distance;
+    engine.triggerGoOrTurbo();
+    expect(engine.state.speedMode, TrainSpeedMode.cruising);
+    advance(engine, 1.0);
+    expect(engine.state.speed, closeTo(ChooChooSimEngine.cruiseSpeed, 0.5));
+    expect(engine.state.distance, greaterThan(departureStart + 100.0));
+    expect(engine.state.isStationSlowdown, isFalse);
+  });
+
+  test('triggerGoOrTurbo at unboarded station boards animal instead of departing', () {
+    final engine = ChooChooSimEngine(seed: 303);
+    final station = engine.state.nextStation!;
+    engine.state.distance = station.worldX - 30.0;
+    engine.state.speed = 0.0;
+    engine.state.speedMode = TrainSpeedMode.stopped;
+
+    engine.triggerGoOrTurbo();
+    expect(station.boarded, isTrue);
+    expect(engine.state.boardingAnim, isNotNull);
+    expect(engine.state.speedMode, TrainSpeedMode.stopped);
+    expect(engine.takeSoundCues(), contains(TrainSoundCue.whistle));
+
+    // Next tap after boarding begins pulls out cleanly.
+    engine.triggerGoOrTurbo();
+    expect(engine.state.speedMode, TrainSpeedMode.cruising);
+  });
 }

@@ -361,6 +361,7 @@ class TrainState {
   double whistleTimer = 0.0;
   double headlightAmount = 0.0;
   bool inTunnel = false;
+  bool isStationSlowdown = false;
   double turboGlowTimer = 0.0;
 
   /// Passengers currently riding in the train (up to 6).

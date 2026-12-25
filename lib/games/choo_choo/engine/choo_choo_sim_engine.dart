@@ -16,12 +16,17 @@ class ChooChooSimEngine {
 
   static const double cruiseSpeed = 190.0;
   static const double turboSpeed = 340.0;
-  static const double stationSpacing = 1500.0;
+  static const double initialStationDistance = 2400.0;
+  static const double stationSpacing = 3600.0;
+  static const double stationSlowdownDistance = 540.0;
+  static const double stationApproachSpeed = 58.0;
+  static const double stationAutoStopDistance = 52.0;
   static const double pixelsPerWorldUnit = 1.0;
   static const double railYFraction = 0.58;
 
   static const double _accelRate = 280.0;
   static const double _brakeRate = 260.0;
+  static const double _stationBrakeRate = 380.0;
   static const double _wheelRadius = 22.0;
   static const double _hopImpulse = 520.0;
   static const double _hopGravity = 1500.0;
@@ -59,7 +64,7 @@ class ChooChooSimEngine {
 
   double _smokeSpawnAccum = 0.0;
   double _chugAccum = 0.0;
-  double _featureBaseX = 1100.0;
+  double _featureBaseX = initialStationDistance;
   int _nextAnimalIndex = 2;
   int _nextStationRoofIndex = 1;
 
@@ -74,7 +79,7 @@ class ChooChooSimEngine {
 
   TrainState _createInitialState() {
     final firstStation = TrainStation(
-      worldX: stationSpacing - 400.0, // 1100.0 ahead of start
+      worldX: initialStationDistance,
       waitingAnimal: AnimalFriend.values[_nextAnimalIndex],
       roofColorArgb: _stationRoofColors[0],
     );
@@ -82,8 +87,11 @@ class ChooChooSimEngine {
 
     final bridges = <BridgeSegment>[
       BridgeSegment(startX: 440.0, endX: 760.0),
+      BridgeSegment(startX: 1780.0, endX: 2080.0),
     ];
-    final tunnels = <TunnelSegment>[];
+    final tunnels = <TunnelSegment>[
+      TunnelSegment(startX: 1120.0, endX: 1500.0),
+    ];
 
     final s = TrainState(
       smokePuffs: <SmokePuff>[],
@@ -95,19 +103,31 @@ class ChooChooSimEngine {
       nextStation: firstStation,
     );
 
-    // Populate the first few tunnels and bridges ahead of the first station.
+    // Populate tunnels and bridges for subsequent legs ahead of the first station.
     _featureBaseX = firstStation.worldX;
-    while (_featureBaseX < s.distance + 2600.0) {
+    while (_featureBaseX < s.distance + 4400.0) {
       tunnels.add(
         TunnelSegment(
-          startX: _featureBaseX + 320.0,
-          endX: _featureBaseX + 660.0,
+          startX: _featureBaseX + 480.0,
+          endX: _featureBaseX + 860.0,
         ),
       );
       bridges.add(
         BridgeSegment(
-          startX: _featureBaseX + 840.0,
-          endX: _featureBaseX + 1160.0,
+          startX: _featureBaseX + 1320.0,
+          endX: _featureBaseX + 1680.0,
+        ),
+      );
+      tunnels.add(
+        TunnelSegment(
+          startX: _featureBaseX + 2120.0,
+          endX: _featureBaseX + 2480.0,
+        ),
+      );
+      bridges.add(
+        BridgeSegment(
+          startX: _featureBaseX + 2840.0,
+          endX: _featureBaseX + 3140.0,
         ),
       );
       _featureBaseX += stationSpacing;
@@ -118,7 +138,7 @@ class ChooChooSimEngine {
       _generatePropsInRange(
         biome: s.biome,
         fromX: -650.0,
-        toX: 1500.0,
+        toX: 2200.0,
         tunnels: s.tunnels,
         bridges: s.bridges,
         station: s.nextStation,
@@ -168,6 +188,17 @@ class ChooChooSimEngine {
 
   /// Cycles throttle upward: stopped → cruising → turbo (and refreshes turbo).
   void triggerGoOrTurbo() {
+    final station = state.nextStation;
+    if (station != null && !station.boarded) {
+      final ahead = station.worldX - state.distance;
+      if (ahead <= stationAutoStopDistance && ahead >= -40.0) {
+        if (state.boardingAnim == null) {
+          _startBoarding(station);
+        }
+        triggerWhistle();
+        return;
+      }
+    }
     switch (state.speedMode) {
       case TrainSpeedMode.stopped:
         state.speedMode = TrainSpeedMode.cruising;
@@ -251,7 +282,7 @@ class ChooChooSimEngine {
         _generatePropsInRange(
           biome: state.biome,
           fromX: state.distance - 700.0,
-          toX: state.distance + 1500.0,
+          toX: state.distance + 2200.0,
           tunnels: state.tunnels,
           bridges: state.bridges,
           station: state.nextStation,
@@ -374,7 +405,19 @@ class ChooChooSimEngine {
   }
 
   void _updateMotion(double dt) {
-    final double targetSpeed;
+    final station = state.nextStation;
+    final ahead = station != null
+        ? station.worldX - state.distance
+        : double.infinity;
+    final approachingStation = station != null &&
+        !station.boarded &&
+        state.boardingAnim == null &&
+        ahead <= stationSlowdownDistance &&
+        ahead >= -40.0;
+    state.isStationSlowdown = approachingStation &&
+        (state.speedMode != TrainSpeedMode.stopped || state.speed > 4.0);
+
+    double targetSpeed;
     switch (state.speedMode) {
       case TrainSpeedMode.stopped:
         targetSpeed = 0.0;
@@ -384,10 +427,32 @@ class ChooChooSimEngine {
         targetSpeed = turboSpeed;
     }
 
+    if (approachingStation) {
+      if (ahead <= stationAutoStopDistance) {
+        state.speedMode = TrainSpeedMode.stopped;
+        targetSpeed = 0.0;
+      } else if (state.speedMode != TrainSpeedMode.stopped) {
+        final t = ((ahead - stationAutoStopDistance) /
+                (stationSlowdownDistance - stationAutoStopDistance))
+            .clamp(0.0, 1.0);
+        final maxAllowedSpeed =
+            stationApproachSpeed + (cruiseSpeed - stationApproachSpeed) * t;
+        targetSpeed = math.min(targetSpeed, maxAllowedSpeed);
+        if (state.speedMode == TrainSpeedMode.turbo &&
+            ahead < stationSlowdownDistance * 0.72) {
+          state.speedMode = TrainSpeedMode.cruising;
+        }
+      }
+    }
+
+    final brakeRate = (approachingStation && state.speed > targetSpeed)
+        ? _stationBrakeRate
+        : _brakeRate;
+
     if (state.speed < targetSpeed) {
       state.speed = math.min(targetSpeed, state.speed + _accelRate * dt);
     } else if (state.speed > targetSpeed) {
-      state.speed = math.max(targetSpeed, state.speed - _brakeRate * dt);
+      state.speed = math.max(targetSpeed, state.speed - brakeRate * dt);
     }
 
     final deltaDist = state.speed * dt;
@@ -515,7 +580,7 @@ class ChooChooSimEngine {
     for (final prop in state.props) {
       if (prop.worldX > farthestX) farthestX = prop.worldX;
     }
-    final targetAhead = state.distance + 1500.0;
+    final targetAhead = state.distance + 2200.0;
     if (farthestX < targetAhead - 210.0) {
       state.props.addAll(
         _generatePropsInRange(
@@ -531,17 +596,29 @@ class ChooChooSimEngine {
   }
 
   void _updateWorldSegments(double dt) {
-    while (_featureBaseX < state.distance + 2600.0) {
+    while (_featureBaseX < state.distance + 4400.0) {
       state.tunnels.add(
         TunnelSegment(
-          startX: _featureBaseX + 320.0,
-          endX: _featureBaseX + 660.0,
+          startX: _featureBaseX + 480.0,
+          endX: _featureBaseX + 860.0,
         ),
       );
       state.bridges.add(
         BridgeSegment(
-          startX: _featureBaseX + 840.0,
-          endX: _featureBaseX + 1160.0,
+          startX: _featureBaseX + 1320.0,
+          endX: _featureBaseX + 1680.0,
+        ),
+      );
+      state.tunnels.add(
+        TunnelSegment(
+          startX: _featureBaseX + 2120.0,
+          endX: _featureBaseX + 2480.0,
+        ),
+      );
+      state.bridges.add(
+        BridgeSegment(
+          startX: _featureBaseX + 2840.0,
+          endX: _featureBaseX + 3140.0,
         ),
       );
       _featureBaseX += stationSpacing;
@@ -567,7 +644,7 @@ class ChooChooSimEngine {
     var station = state.nextStation;
     if (station == null) {
       station = TrainStation(
-        worldX: state.distance + 1100.0,
+        worldX: state.distance + 3000.0,
         waitingAnimal: AnimalFriend.values[_nextAnimalIndex],
         roofColorArgb: _stationRoofColors[_nextStationRoofIndex],
       );
@@ -579,7 +656,7 @@ class ChooChooSimEngine {
     }
 
     final distFromStation = (station.worldX - state.distance).abs();
-    if (!station.bellRung && distFromStation < 170.0) {
+    if (!station.bellRung && distFromStation < 260.0) {
       station.bellRung = true;
       _emit(TrainSoundCue.stationBell);
     }
@@ -594,7 +671,7 @@ class ChooChooSimEngine {
     if (state.distance - station.worldX > 420.0) {
       final nextWorldX = math.max(
         station.worldX + stationSpacing,
-        state.distance + 1100.0,
+        state.distance + 3000.0,
       );
       state.nextStation = TrainStation(
         worldX: nextWorldX,
@@ -609,6 +686,7 @@ class ChooChooSimEngine {
 
   void _startBoarding(TrainStation station) {
     station.boarded = true;
+    state.isStationSlowdown = false;
     state.boardingAnim = BoardingAnimalAnim(
       animal: station.waitingAnimal,
       startWorldX: station.worldX,

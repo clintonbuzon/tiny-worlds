@@ -53,5 +53,5 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           cp build/app/outputs/flutter-apk/app-release.apk "tiny-worlds-${TAG}.apk"
           gh release create "${TAG}" "tiny-worlds-${TAG}.apk" \
-            --title "Tiny Worlds ${TAG} — Rocket Adventure" \
-            --notes "Playable Android demo APK for **Tiny Worlds — Rocket Adventure**. Download \`tiny-worlds-${TAG}.apk\` on your Android phone or tablet to install."
+            --title "Tiny Worlds ${TAG}" \
+            --notes "Playable Android APK for **Tiny Worlds** (Rocket Adventure, Choo-Choo Express, Ocean Boats). Download \`tiny-worlds-${TAG}.apk\` on your Android phone or tablet to install."

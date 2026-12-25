@@ -1,9 +1,14 @@
-/// Playable planetary destinations in Rocket Adventure.
+/// Playable planetary destinations in Rocket Adventure (outward solar order).
 enum PlanetId {
+  mercury,
+  venus,
   earth,
   moon,
   mars,
+  jupiter,
   saturn,
+  uranus,
+  neptune,
 }
 
 /// Visual theme metadata for a planet (pure Dart ARGB ints so the simulation
@@ -64,11 +69,72 @@ class PlanetTheme {
   final bool hasFloatingPad;
 
   static const List<PlanetTheme> all = <PlanetTheme>[
+    mercury,
+    venus,
     earth,
     moon,
     mars,
+    jupiter,
     saturn,
+    uranus,
+    neptune,
   ];
+
+  static const PlanetTheme mercury = PlanetTheme(
+    id: PlanetId.mercury,
+    name: 'Mercury',
+    shortLabel: 'MERCURY',
+    landingTitle: 'LANDED ON MERCURY!',
+    badgeColorArgb: 0xFFB8ADA2,
+    skyTopArgb: 0xFF1A1436,
+    skyMidArgb: 0xFF3A285C,
+    skyBottomArgb: 0xFF7D536B,
+    farHillArgb: 0xFF9E9286,
+    nearHillTopArgb: 0xFFC7BCAF,
+    nearHillBottomArgb: 0xFF8C8175,
+    globeHighlightArgb: 0xFFE6DBD0,
+    globeMidArgb: 0xFFB8ADA2,
+    globeDarkArgb: 0xFF786C61,
+    glowHaloArgb: 0xFFFFCF75,
+    rimHighlightArgb: 0xFFFFECD1,
+    towerColorArgb: 0xFFC79D6B,
+    towerBraceArgb: 0xFFFFDBAD,
+    hasDaySky: false,
+    hasClouds: false,
+    hasBirds: false,
+    hasRings: false,
+    hasEarthInSky: false,
+    hasMarsRover: false,
+    hasFloatingPad: false,
+  );
+
+  static const PlanetTheme venus = PlanetTheme(
+    id: PlanetId.venus,
+    name: 'Venus',
+    shortLabel: 'VENUS',
+    landingTitle: 'LANDED ON VENUS!',
+    badgeColorArgb: 0xFFFFBA5A,
+    skyTopArgb: 0xFFBF6E2C,
+    skyMidArgb: 0xFFF2A74B,
+    skyBottomArgb: 0xFFFFE09E,
+    farHillArgb: 0xFFD9873E,
+    nearHillTopArgb: 0xFFF7B963,
+    nearHillBottomArgb: 0xFFC26C2D,
+    globeHighlightArgb: 0xFFFFE8B0,
+    globeMidArgb: 0xFFF5B254,
+    globeDarkArgb: 0xFFC26B2B,
+    glowHaloArgb: 0xFFFFD885,
+    rimHighlightArgb: 0xFFFFF5D4,
+    towerColorArgb: 0xFF8A5FA6,
+    towerBraceArgb: 0xFFCDA8EB,
+    hasDaySky: true,
+    hasClouds: true,
+    hasBirds: false,
+    hasRings: false,
+    hasEarthInSky: false,
+    hasMarsRover: false,
+    hasFloatingPad: false,
+  );
 
   static const PlanetTheme earth = PlanetTheme(
     id: PlanetId.earth,
@@ -154,6 +220,34 @@ class PlanetTheme {
     hasFloatingPad: false,
   );
 
+  static const PlanetTheme jupiter = PlanetTheme(
+    id: PlanetId.jupiter,
+    name: 'Jupiter',
+    shortLabel: 'JUPITER',
+    landingTitle: 'LANDED ON JUPITER!',
+    badgeColorArgb: 0xFFE88F5A,
+    skyTopArgb: 0xFF54306B,
+    skyMidArgb: 0xFFC46D5E,
+    skyBottomArgb: 0xFFFFC994,
+    farHillArgb: 0xFFD68D6A,
+    nearHillTopArgb: 0xFFF7C9A2,
+    nearHillBottomArgb: 0xFFB8634B,
+    globeHighlightArgb: 0xFFFFE0BD,
+    globeMidArgb: 0xFFDF8B5C,
+    globeDarkArgb: 0xFF9C4D34,
+    glowHaloArgb: 0xFFFFBD87,
+    rimHighlightArgb: 0xFFFFEBD6,
+    towerColorArgb: 0xFFD96459,
+    towerBraceArgb: 0xFFFFA89E,
+    hasDaySky: false,
+    hasClouds: true,
+    hasBirds: false,
+    hasRings: false,
+    hasEarthInSky: false,
+    hasMarsRover: false,
+    hasFloatingPad: true,
+  );
+
   static const PlanetTheme saturn = PlanetTheme(
     id: PlanetId.saturn,
     name: 'Saturn',
@@ -182,22 +276,95 @@ class PlanetTheme {
     hasFloatingPad: true,
   );
 
+  static const PlanetTheme uranus = PlanetTheme(
+    id: PlanetId.uranus,
+    name: 'Uranus',
+    shortLabel: 'URANUS',
+    landingTitle: 'LANDED ON URANUS!',
+    badgeColorArgb: 0xFF66E6E8,
+    skyTopArgb: 0xFF163D6E,
+    skyMidArgb: 0xFF3E9DC4,
+    skyBottomArgb: 0xFFA6F7F5,
+    farHillArgb: 0xFF63CAD6,
+    nearHillTopArgb: 0xFFA1F2F0,
+    nearHillBottomArgb: 0xFF47A6B8,
+    globeHighlightArgb: 0xFFD9FFFF,
+    globeMidArgb: 0xFF72E2E8,
+    globeDarkArgb: 0xFF349CB5,
+    glowHaloArgb: 0xFF8FFBFF,
+    rimHighlightArgb: 0xFFE8FFFF,
+    towerColorArgb: 0xFF4BA8C7,
+    towerBraceArgb: 0xFFA6EFFF,
+    hasDaySky: false,
+    hasClouds: true,
+    hasBirds: false,
+    hasRings: true,
+    hasEarthInSky: false,
+    hasMarsRover: false,
+    hasFloatingPad: true,
+  );
+
+  static const PlanetTheme neptune = PlanetTheme(
+    id: PlanetId.neptune,
+    name: 'Neptune',
+    shortLabel: 'NEPTUNE',
+    landingTitle: 'LANDED ON NEPTUNE!',
+    badgeColorArgb: 0xFF3B6EFF,
+    skyTopArgb: 0xFF0A1B5C,
+    skyMidArgb: 0xFF1E49B8,
+    skyBottomArgb: 0xFF569EFF,
+    farHillArgb: 0xFF2855C7,
+    nearHillTopArgb: 0xFF5292FF,
+    nearHillBottomArgb: 0xFF1B3A99,
+    globeHighlightArgb: 0xFF78B9FF,
+    globeMidArgb: 0xFF2B60F0,
+    globeDarkArgb: 0xFF102A80,
+    glowHaloArgb: 0xFF59AFFF,
+    rimHighlightArgb: 0xFFB8E1FF,
+    towerColorArgb: 0xFF4F8DFF,
+    towerBraceArgb: 0xFF9AC5FF,
+    hasDaySky: false,
+    hasClouds: true,
+    hasBirds: false,
+    hasRings: false,
+    hasEarthInSky: false,
+    hasMarsRover: false,
+    hasFloatingPad: true,
+  );
+
   static PlanetTheme of(PlanetId id) {
     switch (id) {
+      case PlanetId.mercury:
+        return mercury;
+      case PlanetId.venus:
+        return venus;
       case PlanetId.earth:
         return earth;
       case PlanetId.moon:
         return moon;
       case PlanetId.mars:
         return mars;
+      case PlanetId.jupiter:
+        return jupiter;
       case PlanetId.saturn:
         return saturn;
+      case PlanetId.uranus:
+        return uranus;
+      case PlanetId.neptune:
+        return neptune;
     }
   }
 
   /// Returns the 3 neighbor planets to display around space around [current].
-  static List<PlanetId> neighborsOf(PlanetId current) =>
-      PlanetId.values.where((id) => id != current).toList(growable: false);
+  static List<PlanetId> neighborsOf(PlanetId current) {
+    final values = PlanetId.values;
+    final idx = values.indexOf(current);
+    return <PlanetId>[
+      values[(idx + 1) % values.length],
+      values[(idx - 1 + values.length) % values.length],
+      values[(idx + 2) % values.length],
+    ];
+  }
 }
 
 /// Cheerful paint themes cycled by the Magic Paint button.
