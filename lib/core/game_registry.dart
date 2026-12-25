@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/sound_manager.dart';
+import '../games/choo_choo/choo_choo_game.dart';
 import '../games/rocket_adventure/rocket_adventure_game.dart';
 
 /// Icon art category drawn for each mini-game card on the Tiny Worlds hub.
@@ -49,6 +50,17 @@ class GameRegistry {
           RocketAdventureGame(soundManager: soundManager),
     ),
     MiniGameDefinition(
+      id: 'choo_train',
+      title: 'Choo-Choo Express',
+      subtitle: 'Build & Ride!',
+      accentColor: const Color(0xFFFFB53B),
+      secondaryColor: const Color(0xFF288E56),
+      isPlayable: true,
+      iconKind: MiniGameIconKind.chooTrain,
+      builder: (context, soundManager) =>
+          ChooChooGame(soundManager: soundManager),
+    ),
+    MiniGameDefinition(
       id: 'ocean_sub',
       title: 'Ocean Sub',
       subtitle: 'Soon!',
@@ -66,16 +78,6 @@ class GameRegistry {
       secondaryColor: const Color(0xFF256D49),
       isPlayable: false,
       iconKind: MiniGameIconKind.dinoDig,
-      builder: (context, soundManager) => const SizedBox.shrink(),
-    ),
-    MiniGameDefinition(
-      id: 'choo_train',
-      title: 'Choo-Choo',
-      subtitle: 'Soon!',
-      accentColor: const Color(0xFFFFB53B),
-      secondaryColor: const Color(0xFF9C4F16),
-      isPlayable: false,
-      iconKind: MiniGameIconKind.chooTrain,
       builder: (context, soundManager) => const SizedBox.shrink(),
     ),
   ];

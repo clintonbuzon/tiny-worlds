@@ -85,8 +85,8 @@ class _GameHubScreenState extends State<GameHubScreen>
   @override
   Widget build(BuildContext context) {
     final games = GameRegistry.games;
-    final heroGame = games.first;
-    final teaserGames = games.skip(1).toList();
+    final playableGames = games.where((g) => g.isPlayable).toList();
+    final teaserGames = games.where((g) => !g.isPlayable).toList();
 
     return Scaffold(
       body: Stack(
@@ -105,7 +105,7 @@ class _GameHubScreenState extends State<GameHubScreen>
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
                 children: [
-                  const SizedBox(height: 58),
+                  const SizedBox(height: 54),
                   // Playful app title emblem.
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -135,7 +135,7 @@ class _GameHubScreenState extends State<GameHubScreen>
                             'Tiny Worlds',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 32,
+                              fontSize: 30,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.4,
                               shadows: [
@@ -151,14 +151,17 @@ class _GameHubScreenState extends State<GameHubScreen>
                       ),
                     ),
                   ),
-                  const Spacer(flex: 2),
-                  // Hero game card — huge and impossible for a 4-year-old to miss.
-                  GameCardWidget(
-                    definition: heroGame,
-                    isHero: true,
-                    onTap: () => _openGame(heroGame),
-                  ),
-                  const Spacer(flex: 2),
+                  const Spacer(),
+                  // Playable game hero cards stacked cleanly!
+                  for (int i = 0; i < playableGames.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 14),
+                    GameCardWidget(
+                      definition: playableGames[i],
+                      isHero: true,
+                      onTap: () => _openGame(playableGames[i]),
+                    ),
+                  ],
+                  const Spacer(),
                   // Coming soon mini-games row.
                   if (teaserGames.isNotEmpty) ...[
                     Row(
@@ -174,7 +177,7 @@ class _GameHubScreenState extends State<GameHubScreen>
                           'More Worlds Coming Soon',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 15,
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
                             shadows: const [
                               Shadow(
@@ -187,7 +190,7 @@ class _GameHubScreenState extends State<GameHubScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: Row(
@@ -205,7 +208,7 @@ class _GameHubScreenState extends State<GameHubScreen>
                       ),
                     ),
                   ],
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),

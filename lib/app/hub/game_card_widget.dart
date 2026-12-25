@@ -94,49 +94,64 @@ class _GameCardWidgetState extends State<GameCardWidget>
   }
 
   Widget _buildHeroCard(MiniGameDefinition def, double bob) {
+    final isTrain = def.iconKind == MiniGameIconKind.chooTrain;
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 420),
-      height: 290,
+      height: 204,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(36),
+        borderRadius: BorderRadius.circular(32),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            def.secondaryColor,
-            const Color(0xFF284DA8),
-            const Color(0xFF3E8BE6),
-          ],
+          colors: isTrain
+              ? const [
+                  Color(0xFF269DF0),
+                  Color(0xFF5FC6FF),
+                  Color(0xFFA7E8FF),
+                ]
+              : [
+                  def.secondaryColor,
+                  const Color(0xFF284DA8),
+                  const Color(0xFF3E8BE6),
+                ],
         ),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.78),
-          width: 4,
+          width: 3.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFFB74D).withValues(alpha: 0.35),
-            blurRadius: 24,
-            spreadRadius: 2,
+            color: (isTrain
+                    ? const Color(0xFF69F0AE)
+                    : const Color(0xFFFFB74D))
+                .withValues(alpha: 0.32),
+            blurRadius: 20,
+            spreadRadius: 1,
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.32),
-            blurRadius: 18,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 14,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(28),
         child: Stack(
           children: [
-            // Illustrated mini space + curved Earth + bobbing rocket canvas.
+            // Illustrated mini animated preview canvas.
             Positioned.fill(
               child: CustomPaint(
-                painter: _HeroRocketCardPainter(
-                  phase: _idleController.value,
-                  bob: bob,
-                ),
+                painter: isTrain
+                    ? _HeroTrainCardPainter(
+                        phase: _idleController.value,
+                        bob: bob,
+                      )
+                    : _HeroRocketCardPainter(
+                        phase: _idleController.value,
+                        bob: bob,
+                      ),
               ),
             ),
             // Top-left cute badge.
@@ -450,8 +465,9 @@ class _HeroRocketCardPainter extends CustomPainter {
 
     // Bobbing storybook rocket.
     canvas.save();
-    canvas.translate(size.width * 0.52, size.height * 0.42 - bob);
+    canvas.translate(size.width * 0.56, size.height * 0.39 - bob * 0.6);
     canvas.rotate(0.45);
+    canvas.scale(0.84);
     _drawMiniRocket(canvas, phase);
     canvas.restore();
   }
@@ -548,5 +564,160 @@ class _HeroRocketCardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HeroRocketCardPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.bob != bob;
+}
+
+class _HeroTrainCardPainter extends CustomPainter {
+  _HeroTrainCardPainter({required this.phase, required this.bob});
+
+  final double phase;
+  final double bob;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Smiling golden sun upper-right.
+    final sunC = Offset(size.width * 0.84, size.height * 0.24);
+    canvas.drawCircle(
+      sunC,
+      28,
+      Paint()
+        ..color = const Color(0xFFFFF08A).withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+    canvas.drawCircle(sunC, 20, Paint()..color = const Color(0xFFFFD54F));
+
+    // Rolling sunny green hills.
+    final farHill = Path()
+      ..moveTo(0, size.height * 0.72)
+      ..quadraticBezierTo(size.width * 0.28, size.height * 0.50, size.width * 0.58, size.height * 0.70)
+      ..quadraticBezierTo(size.width * 0.82, size.height * 0.52, size.width, size.height * 0.66)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(farHill, Paint()..color = const Color(0xFF63D06E));
+
+    final nearHill = Path()
+      ..moveTo(0, size.height * 0.76)
+      ..quadraticBezierTo(size.width * 0.45, size.height * 0.68, size.width, size.height * 0.74)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(nearHill, Paint()..color = const Color(0xFF3EAB51));
+
+    // Railroad tracks & sleepers.
+    final railY = size.height * 0.66;
+    canvas.drawRect(
+      Rect.fromLTWH(0, railY, size.width, 8),
+      Paint()..color = const Color(0xFF7D5A3B),
+    );
+    canvas.drawLine(
+      Offset(0, railY),
+      Offset(size.width, railY),
+      Paint()
+        ..color = const Color(0xFFDDE5F0)
+        ..strokeWidth = 3,
+    );
+
+    // Mini animated chugging steam train facing right.
+    final chugY = railY - 22 - bob * 0.35;
+    final tx = size.width * 0.52;
+    canvas.save();
+    canvas.translate(tx, chugY);
+
+    // Rising fluffy puff clouds.
+    for (int i = 0; i < 4; i++) {
+      final p = ((phase + i * 0.25) % 1.0);
+      final px = 42 - p * 90;
+      final py = -42 - p * 30;
+      canvas.drawCircle(
+        Offset(px, py),
+        8 + p * 12,
+        Paint()..color = Colors.white.withValues(alpha: (1.0 - p) * 0.85),
+      );
+    }
+
+    // Blue trailing passenger car.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-108, -14, 72, 34),
+        const Radius.circular(8),
+      ),
+      Paint()..color = const Color(0xFF2FA4F2),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-112, -20, 80, 9),
+        const Radius.circular(5),
+      ),
+      Paint()..color = const Color(0xFFFFD54F),
+    );
+    // Cute bear head peeking from car window!
+    canvas.drawCircle(const Offset(-72, -1), 11, Paint()..color = const Color(0xFFB5E8FF));
+    canvas.drawCircle(const Offset(-72, 1), 7.5, Paint()..color = const Color(0xFF9C6644));
+    canvas.drawCircle(const Offset(-78, -5), 3, Paint()..color = const Color(0xFF9C6644));
+    canvas.drawCircle(const Offset(-66, -5), 3, Paint()..color = const Color(0xFF9C6644));
+    canvas.drawCircle(const Offset(-74.5, 0), 1.4, Paint()..color = const Color(0xFF282828));
+    canvas.drawCircle(const Offset(-69.5, 0), 1.4, Paint()..color = const Color(0xFF282828));
+
+    // Coupler.
+    canvas.drawRect(const Rect.fromLTWH(-38, 6, 18, 6), Paint()..color = const Color(0xFF2F3E5C));
+
+    // Classic coral-red engine.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-22, -24, 34, 44),
+        const Radius.circular(6),
+      ),
+      Paint()..color = const Color(0xFFE6483B),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-27, -30, 44, 10),
+        const Radius.circular(5),
+      ),
+      Paint()..color = const Color(0xFFFFCA3A),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(8, -10, 56, 30),
+        const Radius.circular(10),
+      ),
+      Paint()..color = const Color(0xFFE6483B),
+    );
+    // Cab window.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-15, -18, 20, 16),
+        const Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFFB5ECFF),
+    );
+    // Smokestack.
+    canvas.drawRect(const Rect.fromLTWH(38, -32, 14, 24), Paint()..color = const Color(0xFF2F3E5C));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(34, -36, 22, 8),
+        const Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFFFFCA3A),
+    );
+    // Spinning wheels.
+    for (final wx in [-90.0, -54.0, -6.0, 24.0, 50.0]) {
+      final r = wx > 10 ? 11.0 : 9.0;
+      canvas.drawCircle(Offset(wx, 20), r, Paint()..color = const Color(0xFF2F3E5C));
+      canvas.drawCircle(Offset(wx, 20), r * 0.45, Paint()..color = const Color(0xFFFFCA3A));
+      final ang = phase * math.pi * 4;
+      canvas.drawCircle(
+        Offset(wx + math.cos(ang) * r * 0.55, 20 + math.sin(ang) * r * 0.55),
+        2.0,
+        Paint()..color = Colors.white,
+      );
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeroTrainCardPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.bob != bob;
 }

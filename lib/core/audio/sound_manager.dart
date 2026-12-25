@@ -16,6 +16,10 @@ enum SoundEffect {
   fireworkPop,
   colorMagic,
   musicJingle,
+  trainWhistle,
+  trainChug,
+  trainBoing,
+  stationBell,
 }
 
 /// Safe cross-platform audio helper that never throws in headless tests or
@@ -89,6 +93,14 @@ class SoundManager {
         return 'audio/color_magic.wav';
       case SoundEffect.musicJingle:
         return 'audio/music_jingle.wav';
+      case SoundEffect.trainWhistle:
+        return 'audio/train_whistle.wav';
+      case SoundEffect.trainChug:
+        return 'audio/train_chug.wav';
+      case SoundEffect.trainBoing:
+        return 'audio/train_boing.wav';
+      case SoundEffect.stationBell:
+        return 'audio/station_bell.wav';
     }
   }
 
@@ -110,6 +122,14 @@ class SoundManager {
         return 0.64;
       case SoundEffect.musicJingle:
         return 0.72;
+      case SoundEffect.trainWhistle:
+        return 0.68;
+      case SoundEffect.trainChug:
+        return 0.38;
+      case SoundEffect.trainBoing:
+        return 0.66;
+      case SoundEffect.stationBell:
+        return 0.68;
       default:
         return 0.7;
     }

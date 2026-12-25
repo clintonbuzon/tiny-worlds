@@ -338,6 +338,83 @@ def make_music_jingle() -> list[float]:
     return out
 
 
+def make_train_whistle() -> list[float]:
+    dur = 0.88
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Warm, cheerful steam-train chord "TOOT-TOOOOT!" (E4-G#4-B4 major-ish whistle).
+    for start, length in [(0.00, 0.24), (0.31, 0.52)]:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = envelope(t, length, attack=0.025, release=0.08)
+            wobble = 1.0 + 0.008 * math.sin(2 * math.pi * 6.0 * t)
+            s = (
+                0.42 * math.sin(2 * math.pi * 392.0 * wobble * t)
+                + 0.34 * math.sin(2 * math.pi * 493.88 * wobble * t)
+                + 0.28 * math.sin(2 * math.pi * 587.33 * wobble * t)
+                + 0.12 * math.sin(2 * math.pi * 784.0 * wobble * t)
+            )
+            out[si + j] += s * env * 0.52
+    return out
+
+
+def make_train_chug() -> list[float]:
+    rng = random.Random(303)
+    dur = 0.28
+    n = int(SAMPLE_RATE * dur)
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        noise = rng.uniform(-1.0, 1.0)
+        lp = lp + 0.16 * (noise - lp)
+        env = math.sin(min(1.0, t / 0.03) * math.pi * 0.5) * math.exp(-t * 11.0)
+        out.append(lp * env * 0.72)
+    return out
+
+
+def make_train_boing() -> list[float]:
+    dur = 0.46
+    n = int(SAMPLE_RATE * dur)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        u = t / dur
+        # Bouncy cartoon spring frequency sweep with cheerful wobble.
+        freq = 210.0 + 360.0 * (u ** 0.65) + 95.0 * math.sin(2 * math.pi * 16.0 * t) * (1.0 - u * 0.5)
+        phase += 2 * math.pi * freq / SAMPLE_RATE
+        env = envelope(t, dur, attack=0.015, release=0.14)
+        out.append((0.72 * math.sin(phase) + 0.24 * math.sin(phase * 2.0)) * env * 0.65)
+    return out
+
+
+def make_station_bell() -> list[float]:
+    dur = 0.74
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Bright friendly brass "DING-DING!" station bell.
+    for start, freq in [(0.00, 1046.5), (0.24, 1318.5)]:
+        si = int(start * SAMPLE_RATE)
+        ln = int(0.48 * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.006) * math.pi * 0.5) * math.exp(-t * 6.5)
+            s = (
+                0.62 * math.sin(2 * math.pi * freq * t)
+                + 0.25 * math.sin(2 * math.pi * freq * 2.02 * t) * math.exp(-t * 9.0)
+                + 0.14 * math.sin(2 * math.pi * freq * 3.0 * t) * math.exp(-t * 14.0)
+            )
+            out[si + j] += s * env * 0.52
+    return out
+
+
 def main() -> None:
     write_wav("countdown_beep.wav", make_countdown_beep())
     write_wav("launch_blast.wav", make_launch_blast())
@@ -354,6 +431,10 @@ def main() -> None:
     write_wav("firework_pop.wav", make_firework_pop())
     write_wav("color_magic.wav", make_color_magic())
     write_wav("music_jingle.wav", make_music_jingle())
+    write_wav("train_whistle.wav", make_train_whistle())
+    write_wav("train_chug.wav", make_train_chug())
+    write_wav("train_boing.wav", make_train_boing())
+    write_wav("station_bell.wav", make_station_bell())
 
 
 if __name__ == "__main__":

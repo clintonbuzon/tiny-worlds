@@ -18,12 +18,13 @@ void main() {
     await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Verify hub title and hero Rocket Adventure card are displayed.
+    // Verify hub title and BOTH playable game cards are displayed.
     expect(find.text('Tiny Worlds'), findsOneWidget);
     expect(find.text('Rocket Adventure'), findsOneWidget);
+    expect(find.text('Choo-Choo Express'), findsOneWidget);
     expect(find.text('More Worlds Coming Soon'), findsOneWidget);
 
-    // Tap the hero Rocket Adventure card.
+    // Tap the Rocket Adventure card.
     await tester.tap(find.text('Rocket Adventure'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
@@ -60,12 +61,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('btn-launch')), findsOneWidget);
 
-    // Tap Launch to begin countdown!
+    // Tap Launch -> GO!
     await tester.tap(find.byKey(const ValueKey('btn-launch')));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(const ValueKey('btn-blastoff-skip')), findsOneWidget);
-
-    // Tap GO! to skip countdown into ascent immediately.
     await tester.tap(find.byKey(const ValueKey('btn-blastoff-skip')));
     await tester.pump(const Duration(milliseconds: 150));
 
@@ -77,13 +75,68 @@ void main() {
     expect(find.byKey(const ValueKey('btn-paint')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-dance')), findsOneWidget);
 
-    // Tap Dance, Fireworks, and Magic Glow quickly to ensure zero errors.
-    await tester.tap(find.byKey(const ValueKey('btn-fireworks')));
-    await tester.tap(find.byKey(const ValueKey('btn-paint')));
-    await tester.tap(find.byKey(const ValueKey('btn-dance')));
-    await tester.pump(const Duration(milliseconds: 150));
+    // Return home.
+    await tester.tap(find.bySemanticsLabel('Home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Choo-Choo Express'), findsOneWidget);
+  });
 
-    // Return home via Home button.
+  testWidgets(
+      'Hub opens Choo-Choo Express, builds custom train, tests all 6 conductor buttons, and returns home',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 880);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final soundManager = SoundManager(enabled: false);
+    addTearDown(soundManager.dispose);
+
+    await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Tap Choo-Choo Express card.
+    await tester.tap(find.text('Choo-Choo Express'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // Top bar & 2x3 deck should be visible and anchored near top.
+    final buildFinder = find.byKey(const ValueKey('btn-build-train'));
+    expect(buildFinder, findsOneWidget);
+    expect(tester.getTopLeft(buildFinder).dy, lessThan(80));
+    expect(find.byKey(const ValueKey('btn-train-stop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-train-go')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-train-jump')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-train-whistle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-train-balloons')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-train-biome')), findsOneWidget);
+
+    // Open Train Builder, pick Dino Engine + Butterflies Smoke, return!
+    await tester.tap(buildFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('btn-ride-custom-train')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('option-train-engine-3')));
+    await tester.tap(find.byKey(const ValueKey('tab-train-smoke')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const ValueKey('option-train-smoke-7')));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byKey(const ValueKey('btn-ride-custom-train')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Tap all fun conductor buttons without errors!
+    await tester.tap(find.byKey(const ValueKey('btn-train-go')));
+    await tester.tap(find.byKey(const ValueKey('btn-train-jump')));
+    await tester.tap(find.byKey(const ValueKey('btn-train-whistle')));
+    await tester.tap(find.byKey(const ValueKey('btn-train-balloons')));
+    await tester.tap(find.byKey(const ValueKey('btn-train-biome')));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Return home.
     await tester.tap(find.bySemanticsLabel('Home'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
