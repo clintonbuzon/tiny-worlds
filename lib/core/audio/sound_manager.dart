@@ -12,6 +12,10 @@ enum SoundEffect {
   parachutePop,
   ufoGiggle,
   landingFanfare,
+  warpZoom,
+  fireworkPop,
+  colorMagic,
+  musicJingle,
 }
 
 /// Safe cross-platform audio helper that never throws in headless tests or
@@ -26,7 +30,7 @@ class SoundManager {
   int _starChimeStep = 0;
   bool _disposed = false;
 
-  static const int _poolSize = 4;
+  static const int _poolSize = 5;
 
   static const List<String> _starChimeFiles = <String>[
     'audio/star_chime_1.wav',
@@ -77,6 +81,14 @@ class SoundManager {
         return 'audio/ufo_giggle.wav';
       case SoundEffect.landingFanfare:
         return 'audio/landing_fanfare.wav';
+      case SoundEffect.warpZoom:
+        return 'audio/warp_zoom.wav';
+      case SoundEffect.fireworkPop:
+        return 'audio/firework_pop.wav';
+      case SoundEffect.colorMagic:
+        return 'audio/color_magic.wav';
+      case SoundEffect.musicJingle:
+        return 'audio/music_jingle.wav';
     }
   }
 
@@ -90,6 +102,14 @@ class SoundManager {
         return 0.62;
       case SoundEffect.countdownBeep:
         return 0.58;
+      case SoundEffect.warpZoom:
+        return 0.68;
+      case SoundEffect.fireworkPop:
+        return 0.68;
+      case SoundEffect.colorMagic:
+        return 0.64;
+      case SoundEffect.musicJingle:
+        return 0.72;
       default:
         return 0.7;
     }

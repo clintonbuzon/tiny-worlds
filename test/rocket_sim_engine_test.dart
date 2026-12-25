@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tiny_worlds/games/rocket_adventure/engine/rocket_sim_engine.dart';
+import 'package:tiny_worlds/games/rocket_adventure/models/planet_world.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/rocket_phase.dart';
 
 void main() {
@@ -34,7 +35,7 @@ void main() {
     );
 
     // Wait for gentle auto-return into descending
-    advance(engine, 10.0);
+    advance(engine, 15.0);
     expect(engine.state.phase, RocketPhase.descending);
 
     // Press parachute button manually
@@ -143,5 +144,125 @@ void main() {
     expect(engine.state.phase, RocketPhase.countdown);
     expect(engine.state.altitude, 0.0);
     expect(engine.state.starsCollected, 0);
+  });
+
+  test('warping Earth to Mars switches planet at midpoint, lands, and relaunches from Mars', () {
+    final engine = RocketSimEngine(seed: 21);
+    engine.triggerLaunch();
+    engine.triggerLaunch();
+    advance(engine, 16.0);
+    expect(engine.state.phase, RocketPhase.spaceFloat);
+    expect(engine.state.currentPlanet, PlanetId.earth);
+
+    engine.takeSoundCues();
+    engine.travelToPlanet(PlanetId.mars);
+    expect(engine.state.phase, RocketPhase.warping);
+    expect(engine.state.targetPlanet, PlanetId.mars);
+    expect(engine.state.currentPlanet, PlanetId.earth);
+    expect(engine.state.warpSwitchedPlanet, isFalse);
+    expect(engine.state.warpStreaks, isNotEmpty);
+    expect(engine.takeSoundCues(), contains(SoundCue.warpZoom));
+
+    // Advance past warp midpoint -> switches currentPlanet to Mars.
+    advance(engine, RocketSimEngine.warpDuration * 0.5 + 0.06);
+    expect(engine.state.phase, RocketPhase.warping);
+    expect(engine.state.warpSwitchedPlanet, isTrue);
+    expect(engine.state.currentPlanet, PlanetId.mars);
+    expect(engine.takeSoundCues(), contains(SoundCue.starChime));
+
+    // Complete warp -> descending to Mars.
+    advance(engine, RocketSimEngine.warpDuration * 0.5 + 0.1);
+    expect(engine.state.phase, RocketPhase.descending);
+    expect(engine.state.warpStreaks, isEmpty);
+
+    // Land safely on Mars -> visitedPlanets contains both earth and mars.
+    advance(engine, 35.0);
+    expect(engine.state.phase, RocketPhase.landed);
+    expect(engine.state.visitedPlanets, containsAll(<PlanetId>[PlanetId.earth, PlanetId.mars]));
+
+    // Play again launches right from Mars.
+    engine.triggerPlayAgain();
+    expect(engine.state.phase, RocketPhase.countdown);
+    expect(engine.state.currentPlanet, PlanetId.mars);
+    expect(engine.state.altitude, 0.0);
+  });
+
+  test('warping from Mars to Saturn and Moon accumulates visited planets', () {
+    final engine = RocketSimEngine(seed: 33);
+
+    // Earth -> Mars.
+    engine.triggerLaunch();
+    engine.triggerLaunch();
+    advance(engine, 16.0);
+    engine.travelToPlanet(PlanetId.mars);
+    advance(engine, 40.0);
+    expect(engine.state.phase, RocketPhase.landed);
+    expect(engine.state.currentPlanet, PlanetId.mars);
+    expect(engine.state.visitedPlanets, containsAll(<PlanetId>[PlanetId.earth, PlanetId.mars]));
+
+    // Mars -> Saturn.
+    engine.triggerPlayAgain();
+    engine.triggerLaunch();
+    advance(engine, 16.0);
+    expect(engine.state.phase, RocketPhase.spaceFloat);
+    engine.travelToPlanet(PlanetId.saturn);
+    advance(engine, 40.0);
+    expect(engine.state.phase, RocketPhase.landed);
+    expect(engine.state.currentPlanet, PlanetId.saturn);
+    expect(
+      engine.state.visitedPlanets,
+      containsAll(<PlanetId>[PlanetId.earth, PlanetId.mars, PlanetId.saturn]),
+    );
+
+    // Saturn -> Moon.
+    engine.triggerPlayAgain();
+    engine.triggerLaunch();
+    advance(engine, 16.0);
+    expect(engine.state.phase, RocketPhase.spaceFloat);
+    engine.travelToPlanet(PlanetId.moon);
+    advance(engine, 40.0);
+    expect(engine.state.phase, RocketPhase.landed);
+    expect(engine.state.currentPlanet, PlanetId.moon);
+    expect(
+      engine.state.visitedPlanets,
+      containsAll(<PlanetId>[
+        PlanetId.earth,
+        PlanetId.mars,
+        PlanetId.saturn,
+        PlanetId.moon,
+      ]),
+    );
+  });
+
+  test('triggerFireworks emits fireworkPop cue and spawns fireworkParticles', () {
+    final engine = RocketSimEngine(seed: 14);
+    engine.triggerFireworks();
+    expect(engine.takeSoundCues(), contains(SoundCue.fireworkPop));
+    expect(engine.state.fireworkParticles, isNotEmpty);
+  });
+
+  test('triggerMagicGlow cycles rocketColorIndex, sets colorFlashTimer, and emits colorMagic', () {
+    final engine = RocketSimEngine(seed: 15);
+    expect(engine.state.rocketColorIndex, 0);
+
+    engine.triggerMagicGlow();
+    expect(engine.state.rocketColorIndex, 1);
+    expect(engine.state.colorFlashTimer, greaterThan(0));
+    expect(engine.takeSoundCues(), contains(SoundCue.colorMagic));
+
+    // Cycle through remaining presets back to index 0.
+    for (int i = 1; i < RocketColorScheme.presets.length; i++) {
+      engine.triggerMagicGlow();
+    }
+    expect(engine.state.rocketColorIndex, 0);
+  });
+
+  test('triggerDance enables dancing mood, spawns music notes, and emits musicJingle', () {
+    final engine = RocketSimEngine(seed: 16);
+    engine.triggerDance();
+    expect(engine.state.isDancing, isTrue);
+    expect(engine.state.astronautMood, AstronautMood.dancing);
+    expect(engine.state.musicNotes, isNotEmpty);
+    expect(engine.takeSoundCues(), contains(SoundCue.musicJingle));
   });
 }

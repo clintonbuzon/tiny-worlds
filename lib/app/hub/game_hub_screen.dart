@@ -120,32 +120,35 @@ class _GameHubScreenState extends State<GameHubScreen>
                         width: 2,
                       ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.auto_awesome_rounded,
-                          color: Color(0xFFFFDE59),
-                          size: 28,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Tiny Worlds',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.4,
-                            shadows: [
-                              Shadow(
-                                color: Color(0x990D1B42),
-                                blurRadius: 8,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Color(0xFFFFDE59),
+                            size: 28,
                           ),
-                        ),
-                      ],
+                          SizedBox(width: 8),
+                          Text(
+                            'Tiny Worlds',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.4,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0x990D1B42),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const Spacer(flex: 2),

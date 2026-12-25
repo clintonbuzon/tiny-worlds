@@ -252,3 +252,78 @@ class StarfieldDot {
   final double phase;
   final int colorArgb;
 }
+
+class FireworkParticle {
+  FireworkParticle({
+    required this.x,
+    required this.yFraction,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.colorArgb,
+    required this.age,
+    required this.lifetime,
+    this.isStar = false,
+  });
+
+  /// Normalized screen X in [-1, 1].
+  double x;
+
+  /// Normalized screen Y fraction in [0, 1].
+  double yFraction;
+  double vx;
+  double vy;
+  double size;
+  int colorArgb;
+  double age;
+  double lifetime;
+  bool isStar;
+
+  double get progress => (age / lifetime).clamp(0.0, 1.0);
+  bool get isExpired => age >= lifetime;
+}
+
+class MusicNoteParticle {
+  MusicNoteParticle({
+    required this.x,
+    required this.yFraction,
+    required this.vx,
+    required this.vy,
+    required this.wavePhase,
+    required this.colorArgb,
+    required this.age,
+    required this.lifetime,
+    this.doubleNote = false,
+  });
+
+  double x;
+  double yFraction;
+  double vx;
+  double vy;
+  double wavePhase;
+  int colorArgb;
+  double age;
+  double lifetime;
+  bool doubleNote;
+
+  double get progress => (age / lifetime).clamp(0.0, 1.0);
+  bool get isExpired => age >= lifetime;
+}
+
+class WarpStreak {
+  WarpStreak({
+    required this.x,
+    required this.yFraction,
+    required this.speed,
+    required this.length,
+    required this.width,
+    required this.colorArgb,
+  });
+
+  double x;
+  double yFraction;
+  double speed;
+  double length;
+  double width;
+  int colorArgb;
+}

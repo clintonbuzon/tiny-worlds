@@ -4,8 +4,14 @@ import 'package:tiny_worlds/app/app.dart';
 import 'package:tiny_worlds/core/audio/sound_manager.dart';
 
 void main() {
-  testWidgets('Hub launches Rocket Adventure, starts flight, toggles mute, and returns home',
+  testWidgets(
+      'Hub opens Rocket Adventure, builds custom rocket, launches with all 6 toy buttons, and returns home',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 880);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final soundManager = SoundManager(enabled: false);
     addTearDown(soundManager.dispose);
 
@@ -22,10 +28,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    // On pad: Launch button should be visible.
+    // On pad: toy strip + Launch button should be visible.
+    expect(find.byKey(const ValueKey('btn-build-rocket')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-fireworks')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-launch')), findsOneWidget);
 
-    // Toggle sound mute pill and confirm it is anchored near the top edge.
+    // Top bar buttons remain anchored near top edge.
     expect(soundManager.isMuted.value, isFalse);
     final muteFinder = find.bySemanticsLabel('Mute sound');
     expect(tester.getTopLeft(muteFinder).dy, lessThan(80));
@@ -36,6 +44,22 @@ void main() {
     final homeFinder = find.bySemanticsLabel('Home');
     expect(tester.getTopLeft(homeFinder).dy, lessThan(80));
 
+    // Open Rocket Creator from pad, customize fire, and return!
+    await tester.tap(find.byKey(const ValueKey('btn-build-rocket')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('btn-fly-custom-rocket')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('tab-area-fire')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const ValueKey('option-fire-2')));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byKey(const ValueKey('btn-fly-custom-rocket')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('btn-launch')), findsOneWidget);
+
     // Tap Launch to begin countdown!
     await tester.tap(find.byKey(const ValueKey('btn-launch')));
     await tester.pump(const Duration(milliseconds: 100));
@@ -45,10 +69,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('btn-blastoff-skip')));
     await tester.pump(const Duration(milliseconds: 150));
 
-    // In-flight arcade buttons should be visible.
+    // All 6 in-flight toy buttons should be visible!
     expect(find.byKey(const ValueKey('btn-boost')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-spin')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-honk')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-fireworks')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-paint')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-dance')), findsOneWidget);
+
+    // Tap Dance, Fireworks, and Magic Glow quickly to ensure zero errors.
+    await tester.tap(find.byKey(const ValueKey('btn-fireworks')));
+    await tester.tap(find.byKey(const ValueKey('btn-paint')));
+    await tester.tap(find.byKey(const ValueKey('btn-dance')));
+    await tester.pump(const Duration(milliseconds: 150));
 
     // Return home via Home button.
     await tester.tap(find.bySemanticsLabel('Home'));

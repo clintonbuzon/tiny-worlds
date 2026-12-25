@@ -4,6 +4,7 @@ enum RocketPhase {
   countdown,
   ascending,
   spaceFloat,
+  warping,
   descending,
   parachuteGlide,
   landed,
@@ -20,6 +21,10 @@ enum SoundCue {
   parachutePop,
   ufoGiggle,
   landingFanfare,
+  warpZoom,
+  fireworkPop,
+  colorMagic,
+  musicJingle,
 }
 
 /// Expression shown on the friendly little astronaut inside the rocket porthole.
@@ -29,4 +34,5 @@ enum AstronautMood {
   starryEyed,
   giggling,
   waving,
+  dancing,
 }

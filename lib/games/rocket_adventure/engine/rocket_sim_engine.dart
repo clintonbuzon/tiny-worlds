@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../models/planet_world.dart';
+import '../models/rocket_design.dart';
 import '../models/rocket_phase.dart';
 import '../models/rocket_state.dart';
 import '../models/world_objects.dart';
@@ -7,7 +9,8 @@ import '../models/world_objects.dart';
 /// Pure-Dart deterministic simulation engine for Rocket Adventure.
 ///
 /// Designed for a 4-year-old: zero failure states, generous star collection,
-/// automatic helper parachute near ground, joyful reactions to every button.
+/// automatic helper parachute near ground, joyful reactions to every button,
+/// and interplanetary rainbow warp travel across Earth, Moon, Mars, and Saturn.
 class RocketSimEngine {
   RocketSimEngine({int? seed}) : _rng = math.Random(seed) {
     state = _createInitialState();
@@ -15,9 +18,11 @@ class RocketSimEngine {
 
   static const double maxAltitude = 960.0;
   static const double spaceFloatThreshold = 840.0;
-  static const double spaceFloatDuration = 9.0;
+  static const double spaceFloatDuration = 14.0;
+  static const double warpDuration = 2.4;
   static const double autoParachuteAltitude = 120.0;
   static const double spinDuration = 0.85;
+  static const double danceDuration = 3.2;
   static const double minX = -0.75;
   static const double maxX = 0.75;
 
@@ -35,6 +40,7 @@ class RocketSimEngine {
   late RocketState state;
   double _flameSpawnAccum = 0.0;
   double _smokeSpawnAccum = 0.0;
+  double _danceNoteAccum = 0.0;
   double _shootingStarCooldown = 2.8;
   bool _spaceChimePlayed = false;
 
@@ -235,14 +241,17 @@ class RocketSimEngine {
   /// Triggers a burst of rainbow Turbo Boost! Extends space hover time too.
   void triggerBoost() {
     if (state.phase != RocketPhase.ascending &&
-        state.phase != RocketPhase.spaceFloat) {
+        state.phase != RocketPhase.spaceFloat &&
+        state.phase != RocketPhase.warping) {
       return;
     }
     state.boostTimer = math.max(state.boostTimer, 1.35);
     state.squashX = 0.88;
     state.squashY = 1.14;
     state.screenShake = math.max(state.screenShake, 4.5);
-    state.astronautMood = AstronautMood.excited;
+    if (!state.isDancing) {
+      state.astronautMood = AstronautMood.excited;
+    }
     if (state.phase == RocketPhase.spaceFloat) {
       state.spaceFloatTimer = math.max(0.0, state.spaceFloatTimer - 2.6);
     }
@@ -270,7 +279,12 @@ class RocketSimEngine {
     }
     state.isSpinning = true;
     state.spinProgress = 0.0;
-    state.astronautMood = AstronautMood.giggling;
+    if (!state.isDancing) {
+      state.astronautMood = AstronautMood.giggling;
+    }
+    if (state.phase == RocketPhase.spaceFloat) {
+      state.spaceFloatTimer = math.max(0.0, state.spaceFloatTimer - 2.0);
+    }
     _emit(SoundCue.spinWhee);
     _spawnSparkBurst(14);
     if (state.phase == RocketPhase.parachuteGlide) {
@@ -285,7 +299,12 @@ class RocketSimEngine {
     state.hornTimer = 0.45;
     state.squashX = 1.12;
     state.squashY = 0.90;
-    state.astronautMood = AstronautMood.giggling;
+    if (!state.isDancing) {
+      state.astronautMood = AstronautMood.giggling;
+    }
+    if (state.phase == RocketPhase.spaceFloat) {
+      state.spaceFloatTimer = math.max(0.0, state.spaceFloatTimer - 2.0);
+    }
     _emit(SoundCue.hornToot);
 
     state.soundRings.add(
@@ -337,6 +356,103 @@ class RocketSimEngine {
     }
   }
 
+  /// Launches 2-3 joyful bursts of star fireworks across the sky!
+  void triggerFireworks() {
+    _emit(SoundCue.fireworkPop);
+    state.screenShake = math.max(state.screenShake, 2.8);
+    if (state.phase == RocketPhase.spaceFloat) {
+      state.spaceFloatTimer = math.max(0.0, state.spaceFloatTimer - 2.0);
+    }
+    final bursts = 2 + _rng.nextInt(2);
+    for (int b = 0; b < bursts; b++) {
+      final bx = -0.62 + _rng.nextDouble() * 1.24;
+      final by = 0.16 + _rng.nextDouble() * 0.28;
+      final baseColor = _rainbowColors[_rng.nextInt(_rainbowColors.length)];
+      final altColor = _rainbowColors[_rng.nextInt(_rainbowColors.length)];
+      const count = 16;
+      for (int i = 0; i < count; i++) {
+        final angle = (i / count) * math.pi * 2 + _rng.nextDouble() * 0.2;
+        final speed = 0.22 + _rng.nextDouble() * 0.42;
+        state.fireworkParticles.add(
+          FireworkParticle(
+            x: bx,
+            yFraction: by,
+            vx: math.cos(angle) * speed,
+            vy: math.sin(angle) * speed * 0.55 - 0.06,
+            size: 6.5 + _rng.nextDouble() * 5.5,
+            colorArgb: i.isEven ? baseColor : altColor,
+            age: 0,
+            lifetime: 0.95 + _rng.nextDouble() * 0.55,
+            isStar: i % 3 == 0,
+          ),
+        );
+      }
+    }
+  }
+
+  /// Cycles the rocket's shimmering magic bubble aura and bursts sparkles!
+  void triggerMagicGlow() {
+    state.rocketColorIndex =
+        (state.rocketColorIndex + 1) % RocketColorScheme.presets.length;
+    state.colorFlashTimer = 0.55;
+    state.squashX = 1.14;
+    state.squashY = 0.88;
+    if (state.phase == RocketPhase.spaceFloat) {
+      state.spaceFloatTimer = math.max(0.0, state.spaceFloatTimer - 2.0);
+    }
+    _emit(SoundCue.colorMagic);
+    _spawnSparkBurst(12);
+  }
+
+  /// Starts a cheerful Space Disco Dance Party with music notes and sunglasses!
+  void triggerDance() {
+    state.danceTimer = danceDuration;
+    state.astronautMood = AstronautMood.dancing;
+    state.squashX = 1.1;
+    state.squashY = 0.92;
+    _danceNoteAccum = 0.0;
+    if (state.phase == RocketPhase.spaceFloat) {
+      state.spaceFloatTimer = math.max(0.0, state.spaceFloatTimer - 3.0);
+    }
+    _emit(SoundCue.musicJingle);
+    _spawnMusicNotes(count: 6);
+  }
+
+  /// Applies a custom rocket design returned from the Rocket Creator screen.
+  void setRocketDesign(RocketDesign design) {
+    state.rocketDesign = design;
+    state.colorFlashTimer = 0.65;
+    state.squashX = 1.12;
+    state.squashY = 0.90;
+    _spawnSparkBurst(16);
+    _emit(SoundCue.colorMagic);
+  }
+
+  /// Warps to another planet from outer space (or descends right back if
+  /// [destination] is the current planet).
+  void travelToPlanet(PlanetId destination) {
+    if (state.phase != RocketPhase.spaceFloat) return;
+    if (destination == state.currentPlanet) {
+      triggerReturnHome();
+      return;
+    }
+    state.phase = RocketPhase.warping;
+    state.targetPlanet = destination;
+    state.warpTimer = 0.0;
+    state.warpSwitchedPlanet = false;
+    state.isBoostHeld = false;
+    state.boostTimer = 0.0;
+    state.screenShake = 6.0;
+    state.squashX = 0.86;
+    state.squashY = 1.18;
+    state.astronautMood = AstronautMood.excited;
+    state.warpStreaks.clear();
+    for (int i = 0; i < 38; i++) {
+      state.warpStreaks.add(_createWarpStreak(randomY: true));
+    }
+    _emit(SoundCue.warpZoom);
+  }
+
   /// Leaves outer space early and begins the gentle trip home.
   void triggerReturnHome() {
     if (state.phase != RocketPhase.spaceFloat) return;
@@ -361,7 +477,8 @@ class RocketSimEngine {
     _spawnSparkBurst(10);
   }
 
-  /// Resets the rocket for an instant fresh flight countdown.
+  /// Resets the rocket for an instant fresh flight countdown from the current
+  /// planet.
   void triggerPlayAgain() {
     _resetCommon(startCountdown: true);
   }
@@ -385,6 +502,9 @@ class RocketSimEngine {
     state.boostTimer = 0.0;
     state.isBoostHeld = false;
     state.hornTimer = 0.0;
+    state.danceTimer = 0.0;
+    state.warpTimer = 0.0;
+    state.warpSwitchedPlanet = false;
     state.spaceFloatTimer = 0.0;
     state.spaceTotalTime = 0.0;
     state.parachuteOpenAmount = 0.0;
@@ -400,6 +520,9 @@ class RocketSimEngine {
     state.bubbles.clear();
     state.soundRings.clear();
     state.confetti.clear();
+    state.fireworkParticles.clear();
+    state.musicNotes.clear();
+    state.warpStreaks.clear();
     for (final star in state.collectibleStars) {
       star.collected = false;
       star.collectAnim = 0.0;
@@ -457,6 +580,25 @@ class RocketSimEngine {
       return;
     }
 
+    // 1b. Check neighbor planet tap in spaceFloat -> warp jump!
+    if (state.phase == RocketPhase.spaceFloat) {
+      final neighbors = PlanetTheme.neighborsOf(state.currentPlanet);
+      const slots = <List<double>>[
+        [-0.56, 0.20], // upper-left
+        [0.56, 0.27], // upper-right
+        [-0.72, 0.44], // mid-left
+      ];
+      for (int i = 0; i < neighbors.length && i < slots.length; i++) {
+        final sx = slots[i][0];
+        final sy = slots[i][1];
+        if ((normalizedX - sx).abs() < 0.22 &&
+            (normalizedY - sy).abs() < 0.085) {
+          travelToPlanet(neighbors[i]);
+          return;
+        }
+      }
+    }
+
     // 2. Check collectible stars tap.
     for (final star in state.collectibleStars) {
       if (star.collected) continue;
@@ -503,33 +645,35 @@ class RocketSimEngine {
     }
 
     // 5. Check cloud tap -> fluffy puff!
-    for (final cloud in state.clouds) {
-      final cy = RocketState.worldToScreenY(
-            objectAltitude: cloud.altitude,
-            cameraAltitude: state.altitude,
-            viewportHeight: viewportHeight,
-          ) /
-          viewportHeight;
-      if ((normalizedX - cloud.x).abs() < 0.24 * cloud.scale &&
-          (normalizedY - cy).abs() < 0.075) {
-        cloud.puffTimer = 0.65;
-        _emit(SoundCue.parachutePop);
-        for (int i = 0; i < 6; i++) {
-          state.flameParticles.add(
-            FlameParticle(
-              x: cloud.x + (_rng.nextDouble() - 0.5) * 0.2,
-              altitude: cloud.altitude + (_rng.nextDouble() - 0.5) * 14,
-              vx: (_rng.nextDouble() - 0.5) * 0.4,
-              vAltitude: (_rng.nextDouble() - 0.3) * 18,
-              size: 12 + _rng.nextDouble() * 10,
-              age: 0,
-              lifetime: 0.65,
-              colorArgb: 0xFFFFFFFF,
-              isSmoke: true,
-            ),
-          );
+    if (PlanetTheme.of(state.currentPlanet).hasClouds) {
+      for (final cloud in state.clouds) {
+        final cy = RocketState.worldToScreenY(
+              objectAltitude: cloud.altitude,
+              cameraAltitude: state.altitude,
+              viewportHeight: viewportHeight,
+            ) /
+            viewportHeight;
+        if ((normalizedX - cloud.x).abs() < 0.24 * cloud.scale &&
+            (normalizedY - cy).abs() < 0.075) {
+          cloud.puffTimer = 0.65;
+          _emit(SoundCue.parachutePop);
+          for (int i = 0; i < 6; i++) {
+            state.flameParticles.add(
+              FlameParticle(
+                x: cloud.x + (_rng.nextDouble() - 0.5) * 0.2,
+                altitude: cloud.altitude + (_rng.nextDouble() - 0.5) * 14,
+                vx: (_rng.nextDouble() - 0.5) * 0.4,
+                vAltitude: (_rng.nextDouble() - 0.3) * 18,
+                size: 12 + _rng.nextDouble() * 10,
+                age: 0,
+                lifetime: 0.65,
+                colorArgb: 0xFFFFFFFF,
+                isSmoke: true,
+              ),
+            );
+          }
+          return;
         }
-        return;
       }
     }
 
@@ -545,10 +689,29 @@ class RocketSimEngine {
     // Decay transient visual timers smoothly.
     state.screenShake = math.max(0.0, state.screenShake - dt * 18.0);
     state.hornTimer = math.max(0.0, state.hornTimer - dt);
+    state.colorFlashTimer = math.max(0.0, state.colorFlashTimer - dt);
     state.boostSoundCooldown = math.max(0.0, state.boostSoundCooldown - dt);
     state.starBadgeBounce = math.max(0.0, state.starBadgeBounce - dt * 3.5);
     if (state.boostTimer > 0) {
       state.boostTimer = math.max(0.0, state.boostTimer - dt);
+    }
+
+    // Update dance party notes & mood.
+    if (state.danceTimer > 0) {
+      state.danceTimer = math.max(0.0, state.danceTimer - dt);
+      state.astronautMood = AstronautMood.dancing;
+      _danceNoteAccum += dt;
+      if (_danceNoteAccum >= 0.36) {
+        _danceNoteAccum = 0.0;
+        _spawnMusicNotes(count: 2);
+      }
+      if (state.danceTimer == 0.0 && state.phase != RocketPhase.landed) {
+        state.astronautMood = state.phase == RocketPhase.spaceFloat
+            ? AstronautMood.starryEyed
+            : (state.phase == RocketPhase.parachuteGlide
+                ? AstronautMood.waving
+                : AstronautMood.happy);
+      }
     }
 
     // Relax squash-and-stretch back to (1, 1).
@@ -562,7 +725,7 @@ class RocketSimEngine {
         state.isSpinning = false;
         state.spinProgress = 0.0;
         state.spinAngle = 0.0;
-        if (state.phase == RocketPhase.spaceFloat) {
+        if (!state.isDancing && state.phase == RocketPhase.spaceFloat) {
           state.astronautMood = AstronautMood.starryEyed;
         }
       } else {
@@ -589,6 +752,9 @@ class RocketSimEngine {
       case RocketPhase.spaceFloat:
         _stepSpaceFloat(dt);
         break;
+      case RocketPhase.warping:
+        _stepWarping(dt);
+        break;
       case RocketPhase.descending:
         _stepDescending(dt);
         break;
@@ -611,7 +777,9 @@ class RocketSimEngine {
     state.verticalVelocity = 0.0;
     state.horizontalOffset = 0.0;
     state.tiltAngle = 0.0;
-    state.astronautMood = AstronautMood.happy;
+    if (!state.isDancing) {
+      state.astronautMood = AstronautMood.happy;
+    }
     _smokeSpawnAccum += dt;
     if (_smokeSpawnAccum >= 0.48) {
       _smokeSpawnAccum = 0.0;
@@ -730,7 +898,51 @@ class RocketSimEngine {
     if (state.spaceFloatTimer >= spaceFloatDuration && !state.isBoostHeld) {
       state.phase = RocketPhase.descending;
       state.verticalVelocity = -24.0;
-      state.astronautMood = AstronautMood.happy;
+      if (!state.isDancing) {
+        state.astronautMood = AstronautMood.happy;
+      }
+    }
+  }
+
+  void _stepWarping(double dt) {
+    state.warpTimer += dt;
+    state.altitude = 900.0 + math.sin(state.warpTimer * 10.0) * 14.0;
+    state.verticalVelocity = 0.0;
+    state.screenShake = math.max(state.screenShake, 3.2);
+    _spawnFlameTrail(dt, intense: true);
+
+    for (final s in state.warpStreaks) {
+      s.yFraction += s.speed * dt;
+      if (s.yFraction - s.length > 1.15) {
+        final reset = _createWarpStreak(randomY: false);
+        s.x = reset.x;
+        s.yFraction = reset.yFraction;
+        s.speed = reset.speed;
+        s.length = reset.length;
+        s.width = reset.width;
+        s.colorArgb = reset.colorArgb;
+      }
+    }
+
+    // Halfway through the rainbow tunnel, pop into the destination planet!
+    if (!state.warpSwitchedPlanet && state.warpTimer >= warpDuration * 0.5) {
+      state.warpSwitchedPlanet = true;
+      state.currentPlanet = state.targetPlanet;
+      for (final star in state.collectibleStars) {
+        star.collected = false;
+        star.collectAnim = 0.0;
+      }
+      _spawnSparkBurst(18);
+      _emit(SoundCue.starChime);
+    }
+
+    if (state.warpTimer >= warpDuration) {
+      state.warpStreaks.clear();
+      state.phase = RocketPhase.descending;
+      state.verticalVelocity = -30.0;
+      if (!state.isDancing) {
+        state.astronautMood = AstronautMood.happy;
+      }
     }
   }
 
@@ -792,6 +1004,7 @@ class RocketSimEngine {
       state.isSpinning = false;
       state.spinAngle = 0.0;
       state.phase = RocketPhase.landed;
+      state.visitedPlanets.add(state.currentPlanet);
       state.landedTimer = 0.0;
       state.parachuteDetached = true;
       state.parachuteDetachedOffsetX = 0.0;
@@ -889,7 +1102,7 @@ class RocketSimEngine {
     }
 
     // Periodic shooting stars in space.
-    if (state.altitude > 500) {
+    if (state.altitude > 500 || !PlanetTheme.of(state.currentPlanet).hasDaySky) {
       _shootingStarCooldown -= dt;
       if (_shootingStarCooldown <= 0) {
         _shootingStarCooldown = 3.2 + _rng.nextDouble() * 3.0;
@@ -946,6 +1159,52 @@ class RocketSimEngine {
       ss.yFraction += ss.vy * dt;
     }
     state.shootingStars.removeWhere((ss) => ss.isExpired);
+
+    for (final fw in state.fireworkParticles) {
+      fw.age += dt;
+      fw.x += fw.vx * dt;
+      fw.yFraction += fw.vy * dt;
+      fw.vy += 0.24 * dt; // gentle sparkling fall
+      fw.vx *= math.pow(0.28, dt).toDouble();
+    }
+    state.fireworkParticles.removeWhere((fw) => fw.isExpired);
+
+    for (final n in state.musicNotes) {
+      n.age += dt;
+      n.x += (n.vx + math.sin(n.age * 6.0 + n.wavePhase) * 0.09) * dt;
+      n.yFraction += n.vy * dt;
+    }
+    state.musicNotes.removeWhere((n) => n.isExpired);
+  }
+
+  WarpStreak _createWarpStreak({required bool randomY}) {
+    return WarpStreak(
+      x: -1.0 + _rng.nextDouble() * 2.0,
+      yFraction: randomY ? _rng.nextDouble() * 1.1 : -0.15 - _rng.nextDouble() * 0.2,
+      speed: 1.5 + _rng.nextDouble() * 1.8,
+      length: 0.14 + _rng.nextDouble() * 0.22,
+      width: 2.5 + _rng.nextDouble() * 4.0,
+      colorArgb: _rainbowColors[_rng.nextInt(_rainbowColors.length)],
+    );
+  }
+
+  void _spawnMusicNotes({required int count}) {
+    final ry = RocketState.rocketScreenYFraction(state.altitude);
+    for (int i = 0; i < count; i++) {
+      state.musicNotes.add(
+        MusicNoteParticle(
+          x: state.horizontalOffset + (_rng.nextDouble() - 0.5) * 0.28,
+          yFraction: ry - 0.02 + (_rng.nextDouble() - 0.5) * 0.06,
+          vx: (_rng.nextDouble() - 0.5) * 0.18,
+          vy: -0.16 - _rng.nextDouble() * 0.1,
+          wavePhase: _rng.nextDouble() * math.pi * 2,
+          colorArgb: _rainbowColors[_rng.nextInt(_rainbowColors.length)],
+          age: 0,
+          lifetime: 1.6 + _rng.nextDouble() * 0.7,
+          doubleNote: _rng.nextBool(),
+        ),
+      );
+    }
   }
 
   void _spawnFlameTrail(double dt, {required bool intense}) {

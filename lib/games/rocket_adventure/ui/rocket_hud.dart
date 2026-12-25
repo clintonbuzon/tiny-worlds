@@ -2,120 +2,229 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/bouncy_button.dart';
 import '../engine/rocket_sim_engine.dart';
+import '../models/planet_world.dart';
 import '../models/rocket_phase.dart';
 import '../models/rocket_state.dart';
 
 /// Toddler-friendly visual HUD overlaid on top of the Rocket Adventure canvas.
 ///
-/// Uses oversized tactile buttons, clear iconography, zero reading required,
-/// and celebrates every landing with stars and instant replay.
+/// Features oversized tactile buttons, 4-planet destination warping, Rocket
+/// Builder entry, 6 playful in-flight toy buttons, and a Planet Passport.
 class RocketHud extends StatelessWidget {
   const RocketHud({
     super.key,
     required this.state,
     required this.onLaunch,
+    required this.onOpenBuilder,
     required this.onBoostTap,
     required this.onBoostHoldStart,
     required this.onBoostHoldEnd,
     required this.onSpin,
     required this.onHorn,
-    required this.onReturnHome,
+    required this.onFireworks,
+    required this.onMagicGlow,
+    required this.onDance,
+    required this.onTravelToPlanet,
     required this.onParachute,
     required this.onPlayAgain,
   });
 
   final RocketState state;
   final VoidCallback onLaunch;
+  final VoidCallback onOpenBuilder;
   final VoidCallback onBoostTap;
   final VoidCallback onBoostHoldStart;
   final VoidCallback onBoostHoldEnd;
   final VoidCallback onSpin;
   final VoidCallback onHorn;
-  final VoidCallback onReturnHome;
+  final VoidCallback onFireworks;
+  final VoidCallback onMagicGlow;
+  final VoidCallback onDance;
+  final ValueChanged<PlanetId> onTravelToPlanet;
   final VoidCallback onParachute;
   final VoidCallback onPlayAgain;
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: false,
-      child: Stack(
-        children: [
-          // Right-edge visual altitude journey bar.
-          Positioned(
-            right: 12,
-            top: 96,
-            bottom: 164,
+    final targetTheme = PlanetTheme.of(state.targetPlanet);
+
+    return Stack(
+      children: [
+        // Right-edge visual altitude journey bar cleared above Planet Strip & 2x3 deck.
+        Positioned(
+          right: 10,
+          top: 86,
+          bottom: 258,
+          child: IgnorePointer(
+            child: _AltitudeJourneyBar(
+              altitude: state.altitude,
+              planet: state.currentPlanet,
+            ),
+          ),
+        ),
+
+        // Giant bouncing countdown number (3, 2, 1).
+        if (state.phase == RocketPhase.countdown)
+          Positioned.fill(
             child: IgnorePointer(
-              child: _AltitudeJourneyBar(altitude: state.altitude),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 120),
+                  child: _CountdownBadge(
+                    value: state.countdownValue,
+                    progress: state.countdownTimer % 1.0,
+                  ),
+                ),
+              ),
             ),
           ),
 
-          // Giant bouncing countdown number (3, 2, 1).
-          if (state.phase == RocketPhase.countdown)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 120),
-                    child: _CountdownBadge(
-                      value: state.countdownValue,
-                      progress: state.countdownTimer % 1.0,
+        // Cheerful warp banner while zooming between planets!
+        if (state.phase == RocketPhase.warping)
+          Positioned(
+            left: 20,
+            right: 54,
+            top: 98,
+            child: IgnorePointer(
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFF6B3DF5).withValues(alpha: 0.92),
+                        const Color(0xFFFF59B0).withValues(alpha: 0.92),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: const Color(0xFFFFE156),
+                      width: 3,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF6BCB).withValues(alpha: 0.45),
+                        blurRadius: 18,
+                      ),
+                    ],
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _MiniPlanetOrb(planet: state.targetPlanet, size: 26),
+                        const SizedBox(width: 8),
+                        Text(
+                          'ZOOMING TO ${targetTheme.shortLabel}!',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
+          ),
 
-          // Celebration banner on safe landing.
-          if (state.phase == RocketPhase.landed)
-            Positioned(
-              left: 20,
-              right: 58,
-              top: 228,
-              child: _LandingBanner(starsCollected: state.starsCollected),
+        // Celebration banner & Planet Passport on safe landing.
+        if (state.phase == RocketPhase.landed)
+          Positioned(
+            left: 18,
+            right: 56,
+            top: 158,
+            child: _LandingBanner(
+              planet: state.currentPlanet,
+              starsCollected: state.starsCollected,
+              visitedPlanets: state.visitedPlanets,
             ),
+          ),
 
-          // Subtle non-text visual hint arrow during space float to return home.
-          if (state.phase == RocketPhase.spaceFloat &&
-              state.spaceTotalTime >= 1.6)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 128,
-              child: SafeArea(
-                top: false,
-                child: Center(
+        // Planet Destination Strip floating cleanly above the 2x3 deck in space!
+        if (state.phase == RocketPhase.spaceFloat)
+          Positioned(
+            left: 12,
+            right: 52,
+            bottom: 168,
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: _PlanetDestinationStrip(
+                    currentPlanet: state.currentPlanet,
+                    onSelectPlanet: onTravelToPlanet,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+        // Bottom phase-aware control deck.
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 14,
+          child: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: _buildBottomDeck(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBottomDeck() {
+    switch (state.phase) {
+      case RocketPhase.onPad:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
                   child: BouncyButton(
-                    color: const Color(0xFF28A9F0),
-                    shadowColor: const Color(0xFF156DA8),
+                    key: const ValueKey('btn-build-rocket'),
+                    color: const Color(0xFF9C5CFF),
+                    shadowColor: const Color(0xFF6931C9),
                     height: 58,
-                    width: 206,
-                    borderRadius: 99,
+                    borderRadius: 22,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 6,
+                      horizontal: 6,
+                      vertical: 4,
                     ),
-                    onTap: onReturnHome,
-                    semanticLabel: 'Go back to Earth',
+                    onTap: onOpenBuilder,
+                    semanticLabel: 'Build rocket',
                     child: const FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.public_rounded,
+                            Icons.build_rounded,
                             color: Colors.white,
-                            size: 28,
+                            size: 22,
                           ),
-                          SizedBox(width: 8),
+                          SizedBox(width: 4),
                           Text(
-                            'GO HOME',
+                            'BUILD',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 18,
+                              fontSize: 15,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: 0.6,
                             ),
                           ),
                         ],
@@ -123,61 +232,120 @@ class RocketHud extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-            ),
-
-          // Bottom phase-aware control deck.
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 16,
-            child: SafeArea(
-              top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: _buildBottomDeck(),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: BouncyButton(
+                    key: const ValueKey('btn-pad-honk'),
+                    color: const Color(0xFF28B9E8),
+                    shadowColor: const Color(0xFF127BA3),
+                    height: 58,
+                    borderRadius: 22,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    onTap: onHorn,
+                    semanticLabel: 'Honk horn',
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.campaign_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'HONK',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomDeck() {
-    switch (state.phase) {
-      case RocketPhase.onPad:
-        return BouncyButton(
-          key: const ValueKey('btn-launch'),
-          color: const Color(0xFFFF594E),
-          shadowColor: const Color(0xFFC42D23),
-          height: 90,
-          width: 296,
-          borderRadius: 34,
-          highlight: true,
-          onTap: onLaunch,
-          semanticLabel: 'Launch rocket',
-          child: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 38),
-                SizedBox(width: 12),
-                Text(
-                  'LAUNCH!',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: BouncyButton(
+                    key: const ValueKey('btn-fireworks'),
+                    color: const Color(0xFFFF4DA6),
+                    shadowColor: const Color(0xFFC22173),
+                    height: 58,
+                    borderRadius: 22,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    onTap: onFireworks,
+                    semanticLabel: 'Launch fireworks',
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'POP',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 10),
+            BouncyButton(
+              key: const ValueKey('btn-launch'),
+              color: const Color(0xFFFF594E),
+              shadowColor: const Color(0xFFC42D23),
+              height: 82,
+              width: 296,
+              borderRadius: 32,
+              highlight: true,
+              onTap: onLaunch,
+              semanticLabel: 'Launch rocket',
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.rocket_launch_rounded,
+                      color: Colors.white,
+                      size: 36,
+                    ),
+                    SizedBox(width: 10),
+                    Text(
+                      'LAUNCH!',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
 
       case RocketPhase.countdown:
@@ -214,110 +382,135 @@ class RocketHud extends StatelessWidget {
 
       case RocketPhase.ascending:
       case RocketPhase.spaceFloat:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _ToyTileButton(
+                    key: const ValueKey('btn-boost'),
+                    color: const Color(0xFFFF6D3B),
+                    shadowColor: const Color(0xFFC43E11),
+                    icon: Icons.local_fire_department_rounded,
+                    label: 'BOOST',
+                    semanticLabel: 'Turbo boost',
+                    highlight: state.isBoosting,
+                    onTap: onBoostTap,
+                    onHoldStart: onBoostHoldStart,
+                    onHoldEnd: onBoostHoldEnd,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ToyTileButton(
+                    key: const ValueKey('btn-spin'),
+                    color: const Color(0xFF9C5CFF),
+                    shadowColor: const Color(0xFF6931C9),
+                    icon: Icons.refresh_rounded,
+                    label: 'SPIN',
+                    semanticLabel: 'Spin rocket',
+                    onTap: onSpin,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ToyTileButton(
+                    key: const ValueKey('btn-honk'),
+                    color: const Color(0xFF28B9E8),
+                    shadowColor: const Color(0xFF127BA3),
+                    icon: Icons.campaign_rounded,
+                    label: 'HONK',
+                    semanticLabel: 'Honk space horn',
+                    onTap: onHorn,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _ToyTileButton(
+                    key: const ValueKey('btn-fireworks'),
+                    color: const Color(0xFFFF4DA6),
+                    shadowColor: const Color(0xFFC22173),
+                    icon: Icons.auto_awesome_rounded,
+                    label: 'POP',
+                    semanticLabel: 'Launch fireworks',
+                    onTap: onFireworks,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ToyTileButton(
+                    key: const ValueKey('btn-paint'),
+                    color: const Color(0xFF2AC99D),
+                    shadowColor: const Color(0xFF168A6B),
+                    icon: Icons.auto_fix_high_rounded,
+                    label: 'MAGIC',
+                    semanticLabel: 'Magic glow',
+                    onTap: onMagicGlow,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ToyTileButton(
+                    key: const ValueKey('btn-dance'),
+                    color: const Color(0xFFFFB72B),
+                    shadowColor: const Color(0xFFC97F00),
+                    icon: Icons.music_note_rounded,
+                    label: 'DANCE',
+                    semanticLabel: 'Dance party',
+                    highlight: state.isDancing,
+                    onTap: onDance,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+
+      case RocketPhase.warping:
         return Row(
           children: [
             Expanded(
-              child: BouncyButton(
+              child: _ToyTileButton(
                 key: const ValueKey('btn-boost'),
                 color: const Color(0xFFFF6D3B),
                 shadowColor: const Color(0xFFC43E11),
-                height: 86,
-                borderRadius: 28,
-                highlight: state.isBoosting,
-                onTap: onBoostTap,
-                onHoldStart: onBoostHoldStart,
-                onHoldEnd: onBoostHoldEnd,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                icon: Icons.local_fire_department_rounded,
+                label: 'BOOST',
                 semanticLabel: 'Turbo boost',
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.local_fire_department_rounded,
-                        color: Colors.white,
-                        size: 34,
-                      ),
-                      Text(
-                        'BOOST',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                highlight: true,
+                height: 74,
+                onTap: onBoostTap,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
-              child: BouncyButton(
-                key: const ValueKey('btn-spin'),
-                color: const Color(0xFF9C5CFF),
-                shadowColor: const Color(0xFF6931C9),
-                height: 86,
-                borderRadius: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                onTap: onSpin,
-                semanticLabel: 'Spin rocket',
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.refresh_rounded,
-                        color: Colors.white,
-                        size: 34,
-                      ),
-                      Text(
-                        'SPIN',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: _ToyTileButton(
+                key: const ValueKey('btn-fireworks'),
+                color: const Color(0xFFFF4DA6),
+                shadowColor: const Color(0xFFC22173),
+                icon: Icons.auto_awesome_rounded,
+                label: 'POP',
+                semanticLabel: 'Launch fireworks',
+                height: 74,
+                onTap: onFireworks,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
-              child: BouncyButton(
+              child: _ToyTileButton(
                 key: const ValueKey('btn-honk'),
                 color: const Color(0xFF28B9E8),
                 shadowColor: const Color(0xFF127BA3),
-                height: 86,
-                borderRadius: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                icon: Icons.campaign_rounded,
+                label: 'HONK',
+                semanticLabel: 'Honk horn',
+                height: 74,
                 onTap: onHorn,
-                semanticLabel: 'Honk space horn',
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.campaign_rounded,
-                        color: Colors.white,
-                        size: 34,
-                      ),
-                      Text(
-                        'HONK',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ),
           ],
@@ -328,7 +521,7 @@ class RocketHud extends StatelessWidget {
           key: const ValueKey('btn-parachute'),
           color: const Color(0xFF34C759),
           shadowColor: const Color(0xFF1E8B3B),
-          height: 94,
+          height: 92,
           width: 316,
           borderRadius: 34,
           highlight: true,
@@ -357,141 +550,182 @@ class RocketHud extends StatelessWidget {
 
       case RocketPhase.parachuteGlide:
         return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 136,
-              child: BouncyButton(
+            Expanded(
+              child: _ToyTileButton(
                 key: const ValueKey('btn-wiggle'),
                 color: const Color(0xFF9C5CFF),
                 shadowColor: const Color(0xFF6931C9),
-                height: 78,
-                borderRadius: 26,
-                onTap: onSpin,
+                icon: Icons.waves_rounded,
+                label: 'WIGGLE',
                 semanticLabel: 'Wiggle rocket',
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.waves_rounded, color: Colors.white, size: 30),
-                      Text(
-                        'WIGGLE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                height: 68,
+                onTap: onSpin,
               ),
             ),
-            const SizedBox(width: 14),
-            SizedBox(
-              width: 136,
-              child: BouncyButton(
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ToyTileButton(
                 key: const ValueKey('btn-glide-honk'),
                 color: const Color(0xFF28B9E8),
                 shadowColor: const Color(0xFF127BA3),
-                height: 78,
-                borderRadius: 26,
-                onTap: onHorn,
+                icon: Icons.campaign_rounded,
+                label: 'HONK',
                 semanticLabel: 'Honk horn',
-                child: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.campaign_rounded, color: Colors.white, size: 30),
-                      Text(
-                        'HONK',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                height: 68,
+                onTap: onHorn,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ToyTileButton(
+                key: const ValueKey('btn-fireworks'),
+                color: const Color(0xFFFF4DA6),
+                shadowColor: const Color(0xFFC22173),
+                icon: Icons.auto_awesome_rounded,
+                label: 'POP',
+                semanticLabel: 'Fireworks',
+                height: 68,
+                onTap: onFireworks,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ToyTileButton(
+                key: const ValueKey('btn-paint'),
+                color: const Color(0xFF2AC99D),
+                shadowColor: const Color(0xFF168A6B),
+                icon: Icons.auto_fix_high_rounded,
+                label: 'MAGIC',
+                semanticLabel: 'Magic glow',
+                height: 68,
+                onTap: onMagicGlow,
               ),
             ),
           ],
         );
 
       case RocketPhase.landed:
-        return BouncyButton(
-          key: const ValueKey('btn-fly-again'),
-          color: const Color(0xFF34C759),
-          shadowColor: const Color(0xFF1E8B3B),
-          height: 90,
-          width: 300,
-          borderRadius: 34,
-          highlight: true,
-          onTap: onPlayAgain,
-          semanticLabel: 'Fly again',
-          child: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 36),
-                SizedBox(width: 10),
-                Text(
-                  'FLY AGAIN!',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 27,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
+        return Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: BouncyButton(
+                key: const ValueKey('btn-fly-again'),
+                color: const Color(0xFF34C759),
+                shadowColor: const Color(0xFF1E8B3B),
+                height: 78,
+                borderRadius: 28,
+                highlight: true,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                onTap: onPlayAgain,
+                semanticLabel: 'Fly again',
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.rocket_launch_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                      SizedBox(width: 6),
+                      Text(
+                        'FLY AGAIN!',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ToyTileButton(
+                key: const ValueKey('btn-landed-build'),
+                color: const Color(0xFF9C5CFF),
+                shadowColor: const Color(0xFF6931C9),
+                icon: Icons.build_rounded,
+                label: 'BUILD',
+                semanticLabel: 'Build rocket',
+                height: 78,
+                onTap: onOpenBuilder,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _ToyTileButton(
+                key: const ValueKey('btn-party-fireworks'),
+                color: const Color(0xFFFF4DA6),
+                shadowColor: const Color(0xFFC22173),
+                icon: Icons.auto_awesome_rounded,
+                label: 'POP!',
+                semanticLabel: 'Celebration fireworks',
+                height: 78,
+                onTap: onFireworks,
+              ),
+            ),
+          ],
         );
     }
   }
 }
 
-/// Top-center golden star badge that bounces playfully when collecting stars.
-class StarCounterBadge extends StatelessWidget {
-  const StarCounterBadge({
+class _ToyTileButton extends StatelessWidget {
+  const _ToyTileButton({
     super.key,
-    required this.count,
-    required this.bounce,
+    required this.color,
+    required this.shadowColor,
+    required this.icon,
+    required this.label,
+    required this.semanticLabel,
+    required this.onTap,
+    this.onHoldStart,
+    this.onHoldEnd,
+    this.highlight = false,
+    this.height = 64,
   });
 
-  final int count;
-  final double bounce;
+  final Color color;
+  final Color shadowColor;
+  final IconData icon;
+  final String label;
+  final String semanticLabel;
+  final VoidCallback onTap;
+  final VoidCallback? onHoldStart;
+  final VoidCallback? onHoldEnd;
+  final bool highlight;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final scale = 1.0 + bounce * 0.25;
-    return Transform.scale(
-      scale: scale,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0E1D44).withValues(alpha: 0.50),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-            color: const Color(0xFFFFDC4A).withValues(alpha: 0.85),
-            width: 2.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    return BouncyButton(
+      color: color,
+      shadowColor: shadowColor,
+      height: height,
+      borderRadius: 22,
+      highlight: highlight,
+      onTap: onTap,
+      onHoldStart: onHoldStart,
+      onHoldEnd: onHoldEnd,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      semanticLabel: semanticLabel,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.star_rounded, color: Color(0xFFFFDC4A), size: 28),
-            const SizedBox(width: 6),
+            Icon(icon, color: Colors.white, size: 28),
             Text(
-              '$count',
+              label,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 22,
+                fontSize: 13,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -502,99 +736,314 @@ class StarCounterBadge extends StatelessWidget {
   }
 }
 
+class _PlanetDestinationStrip extends StatelessWidget {
+  const _PlanetDestinationStrip({
+    required this.currentPlanet,
+    required this.onSelectPlanet,
+  });
+
+  final PlanetId currentPlanet;
+  final ValueChanged<PlanetId> onSelectPlanet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1638).withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.36),
+          width: 2,
+        ),
+      ),
+      child: Row(
+        children: [
+          for (int i = 0; i < PlanetId.values.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: _PlanetChipButton(
+                planet: PlanetId.values[i],
+                isCurrent: PlanetId.values[i] == currentPlanet,
+                onTap: () => onSelectPlanet(PlanetId.values[i]),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanetChipButton extends StatelessWidget {
+  const _PlanetChipButton({
+    required this.planet,
+    required this.isCurrent,
+    required this.onTap,
+  });
+
+  final PlanetId planet;
+  final bool isCurrent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = PlanetTheme.of(planet);
+    final baseColor = isCurrent
+        ? const Color(0xFF2FA866)
+        : Color(theme.badgeColorArgb).withValues(alpha: 0.9);
+    return BouncyButton(
+      key: ValueKey('btn-planet-${planet.name}'),
+      color: baseColor,
+      height: 60,
+      borderRadius: 18,
+      highlight: !isCurrent,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      onTap: onTap,
+      semanticLabel: isCurrent ? 'Land on ${theme.name}' : 'Fly to ${theme.name}',
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _MiniPlanetOrb(planet: planet, size: 26),
+            const SizedBox(height: 1),
+            Text(
+              isCurrent ? 'LAND' : theme.shortLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                shadows: [
+                  Shadow(color: Color(0x88000000), blurRadius: 3),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniPlanetOrb extends StatelessWidget {
+  const _MiniPlanetOrb({required this.planet, required this.size});
+
+  final PlanetId planet;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size * 1.25,
+      height: size,
+      child: CustomPaint(painter: _MiniPlanetOrbPainter(planet: planet)),
+    );
+  }
+}
+
+class _MiniPlanetOrbPainter extends CustomPainter {
+  _MiniPlanetOrbPainter({required this.planet});
+
+  final PlanetId planet;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width * 0.5, size.height * 0.5);
+    final r = size.height * 0.44;
+    final theme = PlanetTheme.of(planet);
+
+    if (planet == PlanetId.saturn) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(-0.32);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: r * 2.9, height: r * 0.85),
+        Paint()
+          ..color = const Color(0xFFFFE7A8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2,
+      );
+      canvas.restore();
+    }
+
+    canvas.drawCircle(c, r, Paint()..color = Color(theme.globeMidArgb));
+    canvas.drawCircle(
+      c.translate(-r * 0.25, -r * 0.25),
+      r * 0.45,
+      Paint()..color = Color(theme.globeHighlightArgb).withValues(alpha: 0.7),
+    );
+
+    if (planet == PlanetId.earth) {
+      canvas.drawOval(
+        Rect.fromCenter(center: c.translate(-r * 0.3, -r * 0.1), width: r * 0.9, height: r * 0.55),
+        Paint()..color = const Color(0xFF52D17A),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: c.translate(r * 0.35, r * 0.28), width: r * 0.75, height: r * 0.5),
+        Paint()..color = const Color(0xFF47BC6B),
+      );
+    } else if (planet == PlanetId.moon) {
+      canvas.drawCircle(c.translate(-r * 0.3, -r * 0.15), r * 0.22, Paint()..color = const Color(0xFFBFB594));
+      canvas.drawCircle(c.translate(r * 0.32, r * 0.25), r * 0.2, Paint()..color = const Color(0xFFBFB594));
+    } else if (planet == PlanetId.mars) {
+      canvas.drawCircle(c.translate(-r * 0.28, r * 0.18), r * 0.24, Paint()..color = const Color(0xFFB53D20));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniPlanetOrbPainter oldDelegate) =>
+      oldDelegate.planet != planet;
+}
+
+/// Top-center compact pill showing the current planet and golden star count.
+class StarCounterBadge extends StatelessWidget {
+  const StarCounterBadge({
+    super.key,
+    required this.count,
+    required this.bounce,
+    required this.planet,
+  });
+
+  final int count;
+  final double bounce;
+  final PlanetId planet;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = PlanetTheme.of(planet);
+    final scale = 1.0 + bounce * 0.22;
+    return Transform.scale(
+      scale: scale,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E1D44).withValues(alpha: 0.58),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(
+              color: const Color(0xFFFFDC4A).withValues(alpha: 0.85),
+              width: 2.2,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _MiniPlanetOrb(planet: planet, size: 22),
+              const SizedBox(width: 4),
+              Text(
+                theme.shortLabel,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Container(
+                width: 1.5,
+                height: 18,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                color: Colors.white.withValues(alpha: 0.35),
+              ),
+              const Icon(
+                Icons.star_rounded,
+                color: Color(0xFFFFDC4A),
+                size: 24,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AltitudeJourneyBar extends StatelessWidget {
-  const _AltitudeJourneyBar({required this.altitude});
+  const _AltitudeJourneyBar({
+    required this.altitude,
+    required this.planet,
+  });
 
   final double altitude;
+  final PlanetId planet;
 
   @override
   Widget build(BuildContext context) {
     final frac = (altitude / RocketSimEngine.maxAltitude).clamp(0.0, 1.0);
+    final theme = PlanetTheme.of(planet);
     return SizedBox(
-      width: 36,
+      width: 34,
       child: Column(
         children: [
-          const Icon(Icons.nights_stay_rounded, color: Color(0xFFFFF1A8), size: 20),
-          const SizedBox(height: 6),
+          const Icon(
+            Icons.auto_awesome_rounded,
+            color: Color(0xFFFFF1A8),
+            size: 18,
+          ),
+          const SizedBox(height: 5),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final h = constraints.maxHeight;
-                final dotTop = (1.0 - frac) * (h - 24).clamp(0.0, h);
+                final dotTop = (1.0 - frac) * (h - 22).clamp(0.0, h);
                 return Stack(
                   alignment: Alignment.topCenter,
                   children: [
-                    // Vertical pill track.
                     Container(
-                      width: 10,
+                      width: 9,
                       height: h,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0B1736).withValues(alpha: 0.35),
+                        color: const Color(0xFF0B1736).withValues(alpha: 0.38),
                         borderRadius: BorderRadius.circular(99),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.4),
-                          width: 1.5,
+                          width: 1.4,
                         ),
                       ),
                     ),
-                    // Active glowing progress fill.
                     Positioned(
                       bottom: 0,
                       child: Container(
-                        width: 10,
+                        width: 9,
                         height: (frac * h).clamp(6.0, h),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Color(0xFFFFDE59),
-                              Color(0xFFFF7A59),
-                              Color(0xFF56CCF2),
+                              const Color(0xFFFFDE59),
+                              const Color(0xFFFF7A59),
+                              Color(theme.badgeColorArgb),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
                     ),
-                    // Cute Earth milestone marker mid-high.
-                    Positioned(
-                      top: h * 0.28,
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0xFF2FA4F2),
-                        ),
-                        child: const Icon(
-                          Icons.public_rounded,
-                          color: Color(0xFF9DF2AA),
-                          size: 14,
-                        ),
-                      ),
-                    ),
-                    // Live rocket indicator pill.
                     Positioned(
                       top: dotTop,
                       child: Container(
-                        width: 24,
-                        height: 24,
+                        width: 22,
+                        height: 22,
                         decoration: BoxDecoration(
                           color: const Color(0xFFFF594E),
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.28),
-                              blurRadius: 4,
-                            ),
-                          ],
                         ),
                         child: const Icon(
                           Icons.rocket_rounded,
                           color: Colors.white,
-                          size: 14,
+                          size: 13,
                         ),
                       ),
                     ),
@@ -603,8 +1052,8 @@ class _AltitudeJourneyBar extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(height: 6),
-          const Icon(Icons.grass_rounded, color: Color(0xFF81F28C), size: 22),
+          const SizedBox(height: 5),
+          _MiniPlanetOrb(planet: planet, size: 22),
         ],
       ),
     );
@@ -619,7 +1068,8 @@ class _CountdownBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final popScale = 1.25 - Curves.easeOut.transform(progress.clamp(0.0, 1.0)) * 0.35;
+    final popScale =
+        1.25 - Curves.easeOut.transform(progress.clamp(0.0, 1.0)) * 0.35;
     return Transform.scale(
       scale: popScale,
       child: Container(
@@ -664,23 +1114,30 @@ class _CountdownBadge extends StatelessWidget {
 }
 
 class _LandingBanner extends StatelessWidget {
-  const _LandingBanner({required this.starsCollected});
+  const _LandingBanner({
+    required this.planet,
+    required this.starsCollected,
+    required this.visitedPlanets,
+  });
 
+  final PlanetId planet;
   final int starsCollected;
+  final Set<PlanetId> visitedPlanets;
 
   @override
   Widget build(BuildContext context) {
+    final theme = PlanetTheme.of(planet);
     return Center(
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 288),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        constraints: const BoxConstraints(maxWidth: 312),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
           color: const Color(0xFF102556).withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: const Color(0xFFFFDE59), width: 4),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: const Color(0xFFFFDE59), width: 3.5),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.32),
+              color: Colors.black.withValues(alpha: 0.34),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -689,35 +1146,74 @@ class _LandingBanner extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'YAY! SAFE LANDING!',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'YAY! ${theme.landingTitle}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.4,
+                ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(
                   Icons.star_rounded,
                   color: Color(0xFFFFDC4A),
-                  size: 38,
+                  size: 32,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Text(
                   '$starsCollected Stars',
                   style: const TextStyle(
                     color: Color(0xFFFFF2A6),
-                    fontSize: 26,
+                    fontSize: 23,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            // 4-planet Passport Stamps row!
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < PlanetId.values.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Opacity(
+                      opacity:
+                          visitedPlanets.contains(PlanetId.values[i]) ? 1.0 : 0.3,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _MiniPlanetOrb(planet: PlanetId.values[i], size: 24),
+                          Icon(
+                            visitedPlanets.contains(PlanetId.values[i])
+                                ? Icons.check_circle_rounded
+                                : Icons.circle_outlined,
+                            color: visitedPlanets.contains(PlanetId.values[i])
+                                ? const Color(0xFF69F0AE)
+                                : Colors.white54,
+                            size: 13,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),

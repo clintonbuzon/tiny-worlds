@@ -227,6 +227,117 @@ def make_landing_fanfare() -> list[float]:
     return out
 
 
+def make_warp_zoom() -> list[float]:
+    rng = random.Random(101)
+    dur = 1.25
+    n = int(SAMPLE_RATE * dur)
+    out = []
+    phase = 0.0
+    lp = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        u = t / dur
+        # Shimmering rising sci-fi rainbow sweep with gentle sparkle flutter.
+        freq = 220.0 + 780.0 * (u ** 1.35) + 45.0 * math.sin(2 * math.pi * 14.0 * t)
+        phase += 2 * math.pi * freq / SAMPLE_RATE
+        tone = 0.48 * math.sin(phase) + 0.24 * math.sin(phase * 1.5) + 0.14 * math.sin(phase * 2.0)
+        noise = rng.uniform(-1.0, 1.0)
+        alpha = 0.04 + 0.16 * math.sin(u * math.pi)
+        lp = lp + alpha * (noise - lp)
+        env = envelope(t, dur, attack=0.05, release=0.28)
+        out.append((tone + 0.45 * lp) * env * 0.68)
+    return out
+
+
+def make_firework_pop() -> list[float]:
+    rng = random.Random(202)
+    dur = 0.78
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    phase = 0.0
+    lp = 0.0
+    # Cute upward whistle (0.0 -> 0.26s)
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        if t < 0.26:
+            u = t / 0.26
+            freq = 480.0 + 960.0 * (u ** 0.85)
+            phase += 2 * math.pi * freq / SAMPLE_RATE
+            env = envelope(t, 0.26, attack=0.02, release=0.06)
+            out[i] += 0.36 * math.sin(phase) * env
+        # Soft cheerful bubble-pop burst + sparkle shimmer starting at 0.24s.
+        if t >= 0.24:
+            lt = t - 0.24
+            noise = rng.uniform(-1.0, 1.0)
+            lp = lp + 0.22 * (noise - lp)
+            pop_env = math.exp(-lt * 10.5)
+            out[i] += 0.45 * lp * pop_env
+            twinkle = (
+                0.26 * math.sin(2 * math.pi * 1046.5 * lt) * math.exp(-lt * 8.0)
+                + 0.20 * math.sin(2 * math.pi * 1318.5 * max(0.0, lt - 0.05)) * math.exp(-max(0.0, lt - 0.05) * 9.0)
+                + 0.16 * math.sin(2 * math.pi * 1568.0 * max(0.0, lt - 0.11)) * math.exp(-max(0.0, lt - 0.11) * 10.0)
+            )
+            out[i] += twinkle
+    return out
+
+
+def make_color_magic() -> list[float]:
+    dur = 0.58
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Ascending bright harp/glockenspiel sparkle arpeggio.
+    notes = [
+        (0.00, 0.26, 659.25),   # E5
+        (0.07, 0.28, 783.99),   # G5
+        (0.14, 0.30, 987.77),   # B5
+        (0.21, 0.36, 1318.51),  # E6
+    ]
+    for start, length, freq in notes:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.008) * math.pi * 0.5) * math.exp(-t * 8.5)
+            s = (
+                0.68 * math.sin(2 * math.pi * freq * t)
+                + 0.22 * math.sin(2 * math.pi * freq * 2.0 * t) * math.exp(-t * 12.0)
+            )
+            out[si + j] += s * env * 0.48
+    return out
+
+
+def make_music_jingle() -> list[float]:
+    dur = 1.62
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Cheerful bouncing 6-note C5-E5-G5-A5-G5-C6 xylophone melody.
+    notes = [
+        (0.00, 0.26, 523.25),   # C5
+        (0.20, 0.26, 659.25),   # E5
+        (0.40, 0.26, 783.99),   # G5
+        (0.60, 0.28, 880.00),   # A5
+        (0.84, 0.26, 783.99),   # G5
+        (1.06, 0.52, 1046.50),  # C6
+    ]
+    for start, length, freq in notes:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.009) * math.pi * 0.5) * math.exp(-t * 6.0)
+            s = (
+                0.64 * math.sin(2 * math.pi * freq * t)
+                + 0.22 * math.sin(2 * math.pi * freq * 2.0 * t) * math.exp(-t * 10.0)
+                + 0.14 * math.sin(2 * math.pi * freq * 0.5 * t)
+            )
+            out[si + j] += s * env * 0.45
+    return out
+
+
 def main() -> None:
     write_wav("countdown_beep.wav", make_countdown_beep())
     write_wav("launch_blast.wav", make_launch_blast())
@@ -239,6 +350,10 @@ def main() -> None:
     write_wav("parachute_pop.wav", make_parachute_pop())
     write_wav("ufo_giggle.wav", make_ufo_giggle())
     write_wav("landing_fanfare.wav", make_landing_fanfare())
+    write_wav("warp_zoom.wav", make_warp_zoom())
+    write_wav("firework_pop.wav", make_firework_pop())
+    write_wav("color_magic.wav", make_color_magic())
+    write_wav("music_jingle.wav", make_music_jingle())
 
 
 if __name__ == "__main__":

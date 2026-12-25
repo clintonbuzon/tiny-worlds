@@ -4,14 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/audio/sound_manager.dart';
 import '../../../core/widgets/top_bar_controls.dart';
 import '../engine/rocket_sim_engine.dart';
+import '../models/rocket_design.dart';
 import '../models/rocket_phase.dart';
 import '../painters/rocket_world_painter.dart';
+import 'rocket_creator_screen.dart';
 import 'rocket_hud.dart';
 
 /// Main interactive screen for Rocket Adventure.
 ///
 /// Runs a smooth [Ticker]-driven simulation loop, drains audio cues safely to
-/// [SoundManager], supports tap/drag steering and interactive world props.
+/// [SoundManager], opens the 4-area [RocketCreatorScreen], and handles planet
+/// travel and toddler toy controls.
 class RocketGameScreen extends StatefulWidget {
   const RocketGameScreen({
     super.key,
@@ -86,6 +89,35 @@ class _RocketGameScreenState extends State<RocketGameScreen>
         return SoundEffect.ufoGiggle;
       case SoundCue.landingFanfare:
         return SoundEffect.landingFanfare;
+      case SoundCue.warpZoom:
+        return SoundEffect.warpZoom;
+      case SoundCue.fireworkPop:
+        return SoundEffect.fireworkPop;
+      case SoundCue.colorMagic:
+        return SoundEffect.colorMagic;
+      case SoundCue.musicJingle:
+        return SoundEffect.musicJingle;
+    }
+  }
+
+  Future<void> _openRocketBuilder() async {
+    widget.soundManager.play(SoundEffect.starChime);
+    final result = await Navigator.of(context).push<RocketDesign>(
+      PageRouteBuilder<RocketDesign>(
+        transitionDuration: const Duration(milliseconds: 300),
+        pageBuilder: (context, animation, secondaryAnimation) => FadeTransition(
+          opacity: animation,
+          child: RocketCreatorScreen(
+            initialDesign: _engine.state.rocketDesign,
+            soundManager: widget.soundManager,
+          ),
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      _engine.setRocketDesign(result);
+      _flushSoundCues();
+      setState(() {});
     }
   }
 
@@ -109,7 +141,7 @@ class _RocketGameScreenState extends State<RocketGameScreen>
           final size = Size(constraints.maxWidth, constraints.maxHeight);
           return Stack(
             children: [
-              // Interactive painted sky/space/rocket canvas.
+              // Interactive painted sky/space/planet/rocket canvas.
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -123,7 +155,7 @@ class _RocketGameScreenState extends State<RocketGameScreen>
                 ),
               ),
 
-              // Toddler-friendly HUD + phase-aware controls.
+              // Toddler-friendly HUD + planet selector + 6 toy buttons.
               Positioned.fill(
                 child: RocketHud(
                   state: _engine.state,
@@ -132,6 +164,7 @@ class _RocketGameScreenState extends State<RocketGameScreen>
                     _flushSoundCues();
                     setState(() {});
                   },
+                  onOpenBuilder: _openRocketBuilder,
                   onBoostTap: () {
                     _engine.triggerBoost();
                     _flushSoundCues();
@@ -149,8 +182,20 @@ class _RocketGameScreenState extends State<RocketGameScreen>
                     _engine.triggerHorn();
                     _flushSoundCues();
                   },
-                  onReturnHome: () {
-                    _engine.triggerReturnHome();
+                  onFireworks: () {
+                    _engine.triggerFireworks();
+                    _flushSoundCues();
+                  },
+                  onMagicGlow: () {
+                    _engine.triggerMagicGlow();
+                    _flushSoundCues();
+                  },
+                  onDance: () {
+                    _engine.triggerDance();
+                    _flushSoundCues();
+                  },
+                  onTravelToPlanet: (planet) {
+                    _engine.travelToPlanet(planet);
                     _flushSoundCues();
                   },
                   onParachute: () {
@@ -164,7 +209,7 @@ class _RocketGameScreenState extends State<RocketGameScreen>
                 ),
               ),
 
-              // Top Home button, star badge, and mute toggle.
+              // Top Home button, planet + star badge, and mute toggle.
               TopBarControls(
                 soundManager: widget.soundManager,
                 showHomeButton: true,
@@ -172,6 +217,7 @@ class _RocketGameScreenState extends State<RocketGameScreen>
                 centerWidget: StarCounterBadge(
                   count: _engine.state.starsCollected,
                   bounce: _engine.state.starBadgeBounce,
+                  planet: _engine.state.currentPlanet,
                 ),
               ),
             ],

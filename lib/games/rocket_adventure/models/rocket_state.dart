@@ -1,3 +1,5 @@
+import 'planet_world.dart';
+import 'rocket_design.dart';
 import 'rocket_phase.dart';
 import 'world_objects.dart';
 
@@ -14,6 +16,27 @@ class RocketState {
   });
 
   RocketPhase phase = RocketPhase.onPad;
+
+  /// Active customizable rocket parts chosen in the Rocket Creator.
+  RocketDesign rocketDesign = const RocketDesign.defaultDesign();
+
+  /// Active planet world and destination planet during warp travel.
+  PlanetId currentPlanet = PlanetId.earth;
+  PlanetId targetPlanet = PlanetId.earth;
+
+  /// Passport set of planets visited (landed on) so far.
+  final Set<PlanetId> visitedPlanets = <PlanetId>{PlanetId.earth};
+
+  /// Active rocket color theme index into `RocketColorScheme.presets`.
+  int rocketColorIndex = 0;
+  double colorFlashTimer = 0.0;
+
+  /// Dance party state triggered by the Music/Dance button.
+  double danceTimer = 0.0;
+
+  /// Rainbow warp travel state between planets.
+  double warpTimer = 0.0;
+  bool warpSwitchedPlanet = false;
 
   /// Vertical altitude in world units: 0 (ground pad) .. 1000 (outer space).
   double altitude = 0.0;
@@ -45,7 +68,7 @@ class RocketState {
   double countdownTimer = 0.0;
   int countdownValue = 3;
 
-  /// Time spent floating in outer space before auto-returning gently to Earth.
+  /// Time spent floating in outer space before auto-returning gently to planet.
   double spaceFloatTimer = 0.0;
   double spaceTotalTime = 0.0;
 
@@ -86,11 +109,16 @@ class RocketState {
   final List<SoundRing> soundRings = <SoundRing>[];
   final List<ConfettiPiece> confetti = <ConfettiPiece>[];
   final List<ShootingStar> shootingStars = <ShootingStar>[];
+  final List<FireworkParticle> fireworkParticles = <FireworkParticle>[];
+  final List<MusicNoteParticle> musicNotes = <MusicNoteParticle>[];
+  final List<WarpStreak> warpStreaks = <WarpStreak>[];
 
   /// Pending audio cues popped by the widget ticker loop.
   final List<SoundCue> pendingSoundCues = <SoundCue>[];
 
   bool get isBoosting => boostTimer > 0.0 || isBoostHeld;
+  bool get isDancing => danceTimer > 0.0;
+  double get warpProgress => (warpTimer / 2.4).clamp(0.0, 1.0);
 
   /// Convenience helper for mapping rocket altitude to its vertical anchor on
   /// screen (fraction of viewport height).

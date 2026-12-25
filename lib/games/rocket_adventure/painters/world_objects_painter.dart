@@ -2,16 +2,25 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../models/planet_world.dart';
 import '../models/rocket_state.dart';
 
-/// Paints clouds, flapping birds, striped hot-air balloons, satellites, the
-/// friendly waving alien UFO, golden collectible stars, horn sound rings,
-/// rainbow bubbles, and celebratory confetti.
+/// Paints planet-aware clouds, flapping birds, striped hot-air balloons,
+/// satellites, the friendly waving alien UFO, golden collectible stars, horn
+/// sound rings, rainbow bubbles, star fireworks, celebratory confetti, and
+/// floating music notes.
 class WorldObjectsPainter {
   static void paintBackgroundLayer(Canvas canvas, Size size, RocketState state) {
-    _paintClouds(canvas, size, state);
-    _paintBalloons(canvas, size, state);
-    _paintBirds(canvas, size, state);
+    final theme = PlanetTheme.of(state.currentPlanet);
+    if (theme.hasClouds) {
+      _paintClouds(canvas, size, state, theme);
+    }
+    if (state.currentPlanet == PlanetId.earth) {
+      _paintBalloons(canvas, size, state);
+    }
+    if (theme.hasBirds) {
+      _paintBirds(canvas, size, state);
+    }
     _paintSatellites(canvas, size, state);
     _paintUfo(canvas, size, state);
     _paintCollectibleStars(canvas, size, state);
@@ -24,14 +33,22 @@ class WorldObjectsPainter {
   ) {
     _paintSoundRings(canvas, size, state);
     _paintBubbles(canvas, size, state);
+    _paintFireworks(canvas, size, state);
     _paintConfetti(canvas, size, state);
+    _paintMusicNotes(canvas, size, state);
   }
 
   static double _screenX(double normX, Size size) =>
       size.width * (0.5 + normX * 0.5);
 
-  static void _paintClouds(Canvas canvas, Size size, RocketState state) {
-    for (final c in state.clouds) {
+  static void _paintClouds(
+    Canvas canvas,
+    Size size,
+    RocketState state,
+    PlanetTheme theme,
+  ) {
+    for (int i = 0; i < state.clouds.length; i++) {
+      final c = state.clouds[i];
       final y = RocketState.worldToScreenY(
         objectAltitude: c.altitude,
         cameraAltitude: state.altitude,
@@ -40,13 +57,35 @@ class WorldObjectsPainter {
       if (y < -90 || y > size.height + 90) continue;
 
       final x = _screenX(c.x, size);
-      final puffBoost = c.puffTimer > 0 ? 1.0 + math.sin(c.puffTimer * 12) * 0.14 : 1.0;
+      final puffBoost =
+          c.puffTimer > 0 ? 1.0 + math.sin(c.puffTimer * 12) * 0.14 : 1.0;
       canvas.save();
       canvas.translate(x, y);
       canvas.scale(c.scale * puffBoost);
 
+      final Color topColor;
+      final Color bottomColor;
+      switch (theme.id) {
+        case PlanetId.mars:
+          topColor = const Color(0xFFFFDFC7).withValues(alpha: 0.86);
+          bottomColor = const Color(0xFFEBAC8A).withValues(alpha: 0.78);
+        case PlanetId.saturn:
+          topColor = (i.isEven
+                  ? const Color(0xFFFFE6F0)
+                  : const Color(0xFFFFEBD2))
+              .withValues(alpha: 0.90);
+          bottomColor = (i.isEven
+                  ? const Color(0xFFDAB8FF)
+                  : const Color(0xFFFFC8A2))
+              .withValues(alpha: 0.82);
+        case PlanetId.earth:
+        case PlanetId.moon:
+          topColor = Colors.white.withValues(alpha: 0.96);
+          bottomColor = const Color(0xFFD6EEFF).withValues(alpha: 0.9);
+      }
+
       // Soft bottom cloud tint.
-      final shadow = Paint()..color = const Color(0xFFD6EEFF).withValues(alpha: 0.9);
+      final shadow = Paint()..color = bottomColor;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           const Rect.fromLTWH(-46, 2, 92, 24),
@@ -54,17 +93,17 @@ class WorldObjectsPainter {
         ),
         shadow,
       );
-      final white = Paint()..color = Colors.white.withValues(alpha: 0.96);
-      canvas.drawCircle(const Offset(-28, 4), 20, white);
-      canvas.drawCircle(const Offset(-4, -10), 26, white);
-      canvas.drawCircle(const Offset(24, -4), 22, white);
-      canvas.drawCircle(const Offset(36, 7), 16, white);
+      final puff = Paint()..color = topColor;
+      canvas.drawCircle(const Offset(-28, 4), 20, puff);
+      canvas.drawCircle(const Offset(-4, -10), 26, puff);
+      canvas.drawCircle(const Offset(24, -4), 22, puff);
+      canvas.drawCircle(const Offset(36, 7), 16, puff);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           const Rect.fromLTWH(-46, -2, 92, 24),
           const Radius.circular(12),
         ),
-        white,
+        puff,
       );
       canvas.restore();
     }
@@ -176,11 +215,26 @@ class WorldObjectsPainter {
         ..strokeWidth = 2;
 
       for (final side in [-1.0, 1.0]) {
-        final rect = Rect.fromCenter(center: Offset(side * 34, 0), width: 34, height: 18);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), panelPaint);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), framePaint);
-        canvas.drawLine(Offset(side * 28, -9), Offset(side * 28, 9), framePaint);
-        canvas.drawLine(Offset(side * 40, -9), Offset(side * 40, 9), framePaint);
+        final rect =
+            Rect.fromCenter(center: Offset(side * 34, 0), width: 34, height: 18);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+          panelPaint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(3)),
+          framePaint,
+        );
+        canvas.drawLine(
+          Offset(side * 28, -9),
+          Offset(side * 28, 9),
+          framePaint,
+        );
+        canvas.drawLine(
+          Offset(side * 40, -9),
+          Offset(side * 40, 9),
+          framePaint,
+        );
       }
 
       // Central golden satellite cube.
@@ -203,7 +257,8 @@ class WorldObjectsPainter {
       canvas.drawCircle(
         const Offset(0, -26),
         glow ? 5.5 : 3.5,
-        Paint()..color = glow ? const Color(0xFF7BFFCA) : const Color(0xFFFF6E61),
+        Paint()
+          ..color = glow ? const Color(0xFF7BFFCA) : const Color(0xFFFF6E61),
       );
       canvas.restore();
     }
@@ -262,15 +317,27 @@ class WorldObjectsPainter {
     );
 
     // Cute waving green alien inside dome.
-    canvas.drawCircle(const Offset(0, -10), 11, Paint()..color = const Color(0xFF69F069));
+    canvas.drawCircle(
+      const Offset(0, -10),
+      11,
+      Paint()..color = const Color(0xFF69F069),
+    );
     // Alien antennae.
     final ant = Paint()
       ..color = const Color(0xFF69F069)
       ..strokeWidth = 2.2;
     canvas.drawLine(const Offset(-5, -18), const Offset(-8, -26), ant);
     canvas.drawLine(const Offset(5, -18), const Offset(8, -26), ant);
-    canvas.drawCircle(const Offset(-8, -26), 2.5, Paint()..color = const Color(0xFF69F069));
-    canvas.drawCircle(const Offset(8, -26), 2.5, Paint()..color = const Color(0xFF69F069));
+    canvas.drawCircle(
+      const Offset(-8, -26),
+      2.5,
+      Paint()..color = const Color(0xFF69F069),
+    );
+    canvas.drawCircle(
+      const Offset(8, -26),
+      2.5,
+      Paint()..color = const Color(0xFF69F069),
+    );
     // Waving little arm.
     final wave = math.sin(state.elapsedTime * 8.0) * 6.0;
     canvas.drawLine(
@@ -282,8 +349,16 @@ class WorldObjectsPainter {
         ..strokeCap = StrokeCap.round,
     );
     // Alien eyes & smile.
-    canvas.drawCircle(const Offset(-4, -11), 2.2, Paint()..color = const Color(0xFF1A2A1A));
-    canvas.drawCircle(const Offset(4, -11), 2.2, Paint()..color = const Color(0xFF1A2A1A));
+    canvas.drawCircle(
+      const Offset(-4, -11),
+      2.2,
+      Paint()..color = const Color(0xFF1A2A1A),
+    );
+    canvas.drawCircle(
+      const Offset(4, -11),
+      2.2,
+      Paint()..color = const Color(0xFF1A2A1A),
+    );
     canvas.drawArc(
       Rect.fromCenter(center: const Offset(0, -7), width: 8, height: 5),
       0.1,
@@ -316,7 +391,8 @@ class WorldObjectsPainter {
     ];
     for (int i = 0; i < 5; i++) {
       final lx = -26.0 + i * 13.0;
-      final pulse = math.sin(state.elapsedTime * 7.0 + i * 1.1) > -0.2 ? 1.0 : 0.45;
+      final pulse =
+          math.sin(state.elapsedTime * 7.0 + i * 1.1) > -0.2 ? 1.0 : 0.45;
       canvas.drawCircle(
         Offset(lx, 6),
         3.6,
@@ -327,7 +403,11 @@ class WorldObjectsPainter {
     canvas.restore();
   }
 
-  static void _paintCollectibleStars(Canvas canvas, Size size, RocketState state) {
+  static void _paintCollectibleStars(
+    Canvas canvas,
+    Size size,
+    RocketState state,
+  ) {
     for (final star in state.collectibleStars) {
       if (star.collected && star.collectAnim >= 1.0) continue;
 
@@ -343,7 +423,8 @@ class WorldObjectsPainter {
       final scale = star.collected
           ? (1.0 + star.collectAnim * 0.9) * twinkle
           : twinkle;
-      final alpha = star.collected ? (1.0 - star.collectAnim).clamp(0.0, 1.0) : 1.0;
+      final alpha =
+          star.collected ? (1.0 - star.collectAnim).clamp(0.0, 1.0) : 1.0;
 
       canvas.save();
       canvas.translate(x, y);
@@ -428,6 +509,63 @@ class WorldObjectsPainter {
     }
   }
 
+  static void _paintFireworks(Canvas canvas, Size size, RocketState state) {
+    for (final fw in state.fireworkParticles) {
+      final x = _screenX(fw.x, size);
+      final y = fw.yFraction * size.height;
+      final fade = (1.0 - fw.progress).clamp(0.0, 1.0);
+      final color = Color(fw.colorArgb);
+
+      canvas.save();
+      canvas.translate(x, y);
+
+      // Soft halo glow behind burst particle.
+      canvas.drawCircle(
+        Offset.zero,
+        fw.size * 1.9,
+        Paint()
+          ..color = color.withValues(alpha: 0.44 * fade)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+      );
+
+      // Tiny sparkling trail dot behind motion.
+      canvas.drawCircle(
+        Offset(-fw.vx * 18.0, -fw.vy * 18.0),
+        fw.size * 0.32 * fade,
+        Paint()..color = color.withValues(alpha: 0.55 * fade),
+      );
+
+      if (fw.isStar) {
+        canvas.rotate(fw.age * 4.5);
+        drawStarShape(
+          canvas,
+          outerRadius: fw.size * 1.15,
+          innerRadius: fw.size * 0.52,
+          paint: Paint()..color = color.withValues(alpha: fade),
+        );
+        drawStarShape(
+          canvas,
+          outerRadius: fw.size * 0.55,
+          innerRadius: fw.size * 0.24,
+          paint: Paint()..color = Colors.white.withValues(alpha: 0.9 * fade),
+        );
+      } else {
+        canvas.drawCircle(
+          Offset.zero,
+          fw.size * 0.68,
+          Paint()..color = color.withValues(alpha: fade),
+        );
+        canvas.drawCircle(
+          Offset.zero,
+          fw.size * 0.30,
+          Paint()..color = Colors.white.withValues(alpha: 0.92 * fade),
+        );
+      }
+
+      canvas.restore();
+    }
+  }
+
   static void _paintConfetti(Canvas canvas, Size size, RocketState state) {
     for (final c in state.confetti) {
       final x = _screenX(c.x, size);
@@ -438,11 +576,20 @@ class WorldObjectsPainter {
       canvas.rotate(c.rotation);
       final paint = Paint()..color = Color(c.colorArgb).withValues(alpha: alpha);
       if (c.isStar) {
-        drawStarShape(canvas, outerRadius: c.width * 0.85, innerRadius: c.width * 0.4, paint: paint);
+        drawStarShape(
+          canvas,
+          outerRadius: c.width * 0.85,
+          innerRadius: c.width * 0.4,
+          paint: paint,
+        );
       } else {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: c.width, height: c.height),
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: c.width,
+              height: c.height,
+            ),
             const Radius.circular(2),
           ),
           paint,
@@ -450,6 +597,146 @@ class WorldObjectsPainter {
       }
       canvas.restore();
     }
+  }
+
+  static void _paintMusicNotes(Canvas canvas, Size size, RocketState state) {
+    for (final n in state.musicNotes) {
+      final x = _screenX(n.x, size);
+      final y = n.yFraction * size.height;
+      final alpha = (1.0 - n.progress * 0.88).clamp(0.0, 1.0);
+      final popScale = n.age < 0.14
+          ? 0.5 + (n.age / 0.14) * 0.6
+          : 1.0 + math.sin(n.age * 6.0 + n.wavePhase) * 0.08;
+      final tilt = math.sin(n.age * 5.0 + n.wavePhase) * 0.16;
+      final noteColor = Color(n.colorArgb).withValues(alpha: alpha);
+      final outlineColor = Colors.white.withValues(alpha: 0.95 * alpha);
+
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(tilt);
+      canvas.scale(popScale);
+
+      // Soft bright glow halo so notes pop against bright sky or dark space.
+      canvas.drawCircle(
+        Offset.zero,
+        16,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.30 * alpha)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+      );
+
+      if (n.doubleNote) {
+        // White outline pass for double beamed eighth notes.
+        _drawDoubleNote(
+          canvas,
+          color: outlineColor,
+          extraRadius: 3.0,
+          extraStroke: 5.2,
+        );
+        // Colorful inner note pass.
+        _drawDoubleNote(
+          canvas,
+          color: noteColor,
+          extraRadius: 0.0,
+          extraStroke: 0.0,
+        );
+      } else {
+        // White outline pass for single eighth note.
+        _drawSingleNote(
+          canvas,
+          color: outlineColor,
+          extraRadius: 3.0,
+          extraStroke: 5.2,
+        );
+        // Colorful inner note pass.
+        _drawSingleNote(
+          canvas,
+          color: noteColor,
+          extraRadius: 0.0,
+          extraStroke: 0.0,
+        );
+      }
+
+      canvas.restore();
+    }
+  }
+
+  static void _drawSingleNote(
+    Canvas canvas, {
+    required Color color,
+    required double extraRadius,
+    required double extraStroke,
+  }) {
+    final fill = Paint()..color = color;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.6 + extraStroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Oval tilted note head.
+    canvas.save();
+    canvas.translate(-4, 7);
+    canvas.rotate(-0.35);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset.zero,
+        width: 12.5 + extraRadius * 2,
+        height: 9.2 + extraRadius * 2,
+      ),
+      fill,
+    );
+    canvas.restore();
+
+    // Stem + bouncy curved flag.
+    final stemPath = Path()
+      ..moveTo(1.5, 5.5)
+      ..lineTo(1.5, -13.0)
+      ..quadraticBezierTo(11.5, -9.0, 9.5, 0.5);
+    canvas.drawPath(stemPath, stroke);
+  }
+
+  static void _drawDoubleNote(
+    Canvas canvas, {
+    required Color color,
+    required double extraRadius,
+    required double extraStroke,
+  }) {
+    final fill = Paint()..color = color;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.4 + extraStroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Left and right tilted note heads.
+    for (final center in const <Offset>[Offset(-9.5, 8.5), Offset(6.5, 6.0)]) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(-0.35);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: 11.2 + extraRadius * 2,
+          height: 8.4 + extraRadius * 2,
+        ),
+        fill,
+      );
+      canvas.restore();
+    }
+
+    // Dual stems + bold top beam.
+    canvas.drawLine(const Offset(-4.5, 7.0), const Offset(-4.5, -10.5), stroke);
+    canvas.drawLine(const Offset(11.5, 4.5), const Offset(11.5, -13.0), stroke);
+
+    final beam = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.4 + extraStroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(-4.5, -10.5), const Offset(11.5, -13.0), beam);
   }
 
   /// Helper to draw a crisp 5-point cartoon star centered at origin.
