@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'audio/sound_manager.dart';
 import '../games/choo_choo/choo_choo_game.dart';
+import '../games/ocean_boats/ocean_boats_game.dart';
 import '../games/rocket_adventure/rocket_adventure_game.dart';
 
 /// Icon art category drawn for each mini-game card on the Tiny Worlds hub.
@@ -61,14 +62,15 @@ class GameRegistry {
           ChooChooGame(soundManager: soundManager),
     ),
     MiniGameDefinition(
-      id: 'ocean_sub',
-      title: 'Ocean Sub',
-      subtitle: 'Soon!',
+      id: 'ocean_boats',
+      title: 'Ocean Boats',
+      subtitle: 'Sail & Splash!',
       accentColor: const Color(0xFF28B5D6),
       secondaryColor: const Color(0xFF135F82),
-      isPlayable: false,
+      isPlayable: true,
       iconKind: MiniGameIconKind.oceanSub,
-      builder: (context, soundManager) => const SizedBox.shrink(),
+      builder: (context, soundManager) =>
+          OceanBoatsGame(soundManager: soundManager),
     ),
     MiniGameDefinition(
       id: 'dino_dig',

@@ -101,115 +101,137 @@ class _GameHubScreenState extends State<GameHubScreen>
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  const SizedBox(height: 54),
-                  // Playful app title emblem.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0E1D44).withValues(alpha: 0.34),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        width: 2,
-                      ),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
                         children: [
-                          Icon(
-                            Icons.auto_awesome_rounded,
-                            color: Color(0xFFFFDE59),
-                            size: 28,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Tiny Worlds',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.4,
-                              shadows: [
-                                Shadow(
-                                  color: Color(0x990D1B42),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 3),
-                                ),
-                              ],
+                          const SizedBox(height: 54),
+                          // Playful app title emblem.
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0E1D44)
+                                  .withValues(alpha: 0.34),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.45),
+                                width: 2,
+                              ),
+                            ),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome_rounded,
+                                    color: Color(0xFFFFDE59),
+                                    size: 28,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Tiny Worlds',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.4,
+                                      shadows: [
+                                        Shadow(
+                                          color: Color(0x990D1B42),
+                                          blurRadius: 8,
+                                          offset: Offset(0, 3),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  // Playable game hero cards stacked cleanly!
-                  for (int i = 0; i < playableGames.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 14),
-                    GameCardWidget(
-                      definition: playableGames[i],
-                      isHero: true,
-                      onTap: () => _openGame(playableGames[i]),
-                    ),
-                  ],
-                  const Spacer(),
-                  // Coming soon mini-games row.
-                  if (teaserGames.isNotEmpty) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.explore_rounded,
-                          color: Colors.white.withValues(alpha: 0.85),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'More Worlds Coming Soon',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            shadows: const [
-                              Shadow(
-                                color: Color(0x660B1840),
-                                blurRadius: 4,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Row(
-                        children: [
-                          for (int i = 0; i < teaserGames.length; i++) ...[
-                            if (i > 0) const SizedBox(width: 10),
-                            Expanded(
-                              child: GameCardWidget(
-                                definition: teaserGames[i],
-                                onTap: () => _openGame(teaserGames[i]),
-                              ),
+                          const SizedBox(height: 20),
+                          // Playable game hero cards stacked cleanly!
+                          for (int i = 0; i < playableGames.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 12),
+                            GameCardWidget(
+                              definition: playableGames[i],
+                              isHero: true,
+                              onTap: () => _openGame(playableGames[i]),
                             ),
                           ],
                         ],
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                ],
+                      // Coming soon mini-games section.
+                      Padding(
+                        padding: const EdgeInsets.only(top: 18, bottom: 18),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (teaserGames.isNotEmpty) ...[
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.explore_rounded,
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'More Worlds Coming Soon',
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.9),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      shadows: const [
+                                        Shadow(
+                                          color: Color(0x660B1840),
+                                          blurRadius: 4,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 420),
+                                child: Row(
+                                  children: [
+                                    for (int i = 0;
+                                        i < teaserGames.length;
+                                        i++) ...[
+                                      if (i > 0) const SizedBox(width: 10),
+                                      Expanded(
+                                        child: GameCardWidget(
+                                          definition: teaserGames[i],
+                                          onTap: () =>
+                                              _openGame(teaserGames[i]),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

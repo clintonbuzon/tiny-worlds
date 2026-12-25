@@ -1,10 +1,10 @@
-# Tiny Worlds 🚀🚂
+# Tiny Worlds 🚀🚂⛵
 
-**Tiny Worlds** is a joyful, toddler-friendly Android multi-game app built with Flutter — designed especially for a **4-year-old** with zero reading required, zero fail states, big bouncy arcade buttons, and 19 warm procedural sound effects!
+**Tiny Worlds** is a joyful, toddler-friendly Android multi-game app built with Flutter — designed especially for a **4-year-old** with zero reading required, zero fail states, big bouncy arcade buttons, and 23 warm procedural sound effects!
 
 ---
 
-## 🎮 Playable Mini-Games (v0.3.0)
+## 🎮 Playable Mini-Games (v0.4.0)
 
 ### 1. 🚀 Rocket Adventure — Fly to Space & Build Your Rocket!
 - **4-Area Rocket Creator (40 designs):** Mix and match **Nose**, **Body**, **Fins**, and **animated Fire** (10 designs each) with a live preview & Surprise randomizer.
@@ -22,6 +22,17 @@
   - **WORLD!** switches between **Sunny Meadow**, **Beach Boardwalk**, **Snowy Mountain** (falling snow + snowman!), and **Starry Night** (fireflies + glowing headlight cone!).
   - **Stations & Animal Friends:** Stop at stations (or tap the waving animal!) so Benny Bear, Bouncy Bunny, Foxy, Panda, Leo Lion, Froggy, Pip Penguin, and Kitty hop aboard your train!
   - **Bridges & Tunnels:** Cross wooden trestle rivers and zoom through stone mountain tunnels with the headlight beam shining out!
+
+### 3. ⛵ Ocean Boats — Sail & Splash!
+- **4-Area Boat Builder (40 designs):** Mix and match **Hulls** (10 — Classic Tug, Pirate Ship, Rubber Ducky, Shark Boat, Unicorn Swan, Viking Dragon, Rainbow Ferry, Dino Raft, Ice Cream Boat, Rescue Boat), **Sails & Cabins** (10), **animated waving Captains** (10), and **animated Wake/Splash trails** (10) with a live bobbing wave preview & Surprise randomizer.
+- **Fun Split Sky & Underwater Mechanics:**
+  - **Tap or drag anywhere** to steer your boat across the rolling waves — or tap sea creatures, bouncing surface toys, sunken treasures, and your boat horn directly!
+  - **SAIL! / TURBO! / DRIFT** cycles gentle bobbing, cheerful cruising, and splashing turbo speed.
+  - **SPRAY!** fires an arcing aqua-and-rainbow water cannon spray that bounces beach balls and rubber duckies.
+  - **SCOOP!** drops a golden bubble-claw beneath the boat to reel up shimmering treasure chests, pearl clams, golden starfish, rainbow shells, and super duckies (guaranteed catch every time!).
+  - **WHALE!** blasts a warm tugboat foghorn and calls a giant breaching smiling Blue Whale with leaping dolphins and a rainbow-heart spout.
+  - **WAVE!** lifts your boat high over a giant curling surf wave for a thrilling splashdown.
+  - **SEA!** cycles between **Sunny Lagoon**, **Golden Sunset**, **Rainbow Showers** (double-bright rainbow & sparkling rain!), and **Starry Glow** (aurora sky, glowing bioluminescence, lighthouse beams & warm boat bow lantern!).
 
 ---
 
@@ -42,7 +53,7 @@ flutter test
 flutter build apk --release
 ```
 
-To regenerate the 19 procedural `.wav` sound effects or illustrated launcher icons:
+To regenerate the 23 procedural `.wav` sound effects or illustrated launcher icons:
 ```bash
 python3 tools/generate_sounds.py
 python3 tools/generate_icon.py

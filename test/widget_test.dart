@@ -18,10 +18,12 @@ void main() {
     await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Verify hub title and BOTH playable game cards are displayed.
+    // Verify hub title and ALL THREE playable game cards plus Dino Dig teaser.
     expect(find.text('Tiny Worlds'), findsOneWidget);
     expect(find.text('Rocket Adventure'), findsOneWidget);
     expect(find.text('Choo-Choo Express'), findsOneWidget);
+    expect(find.text('Ocean Boats'), findsOneWidget);
+    expect(find.text('Dino Dig'), findsOneWidget);
     expect(find.text('More Worlds Coming Soon'), findsOneWidget);
 
     // Tap the Rocket Adventure card.
@@ -141,5 +143,74 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Rocket Adventure'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Hub opens Ocean Boats, builds custom boat, tests all 6 captain buttons, and returns home',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 880);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final soundManager = SoundManager(enabled: false);
+    addTearDown(soundManager.dispose);
+
+    await tester.pumpWidget(TinyWorldsApp(soundManager: soundManager));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Tap Ocean Boats card.
+    await tester.tap(find.text('Ocean Boats'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // Top bar & 2x3 deck should be visible and anchored near top.
+    final buildFinder = find.byKey(const ValueKey('btn-build-boat'));
+    expect(buildFinder, findsOneWidget);
+    expect(tester.getTopLeft(buildFinder).dy, lessThan(80));
+    expect(find.byKey(const ValueKey('btn-boat-sail')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-boat-cannon')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-boat-scoop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-boat-whale')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-boat-wave')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-boat-sea')), findsOneWidget);
+
+    // Open Boat Builder, pick Rubber Ducky hull, Rainbow Sail, Pirate Kitty, Mini Duckies splash!
+    await tester.tap(buildFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('btn-sail-custom-boat')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('option-boat-hull-2')));
+    await tester.tap(find.byKey(const ValueKey('tab-boat-sail')));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('option-boat-sail-3')));
+    await tester.tap(find.byKey(const ValueKey('tab-boat-captain')));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('option-boat-captain-1')));
+    await tester.tap(find.byKey(const ValueKey('tab-boat-wake')));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('option-boat-wake-7')));
+    await tester.pump(const Duration(milliseconds: 80));
+
+    await tester.tap(find.byKey(const ValueKey('btn-sail-custom-boat')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Tap all 6 captain buttons and underwater world canvas without errors!
+    await tester.tap(find.byKey(const ValueKey('btn-boat-sail')));
+    await tester.tap(find.byKey(const ValueKey('btn-boat-cannon')));
+    await tester.tap(find.byKey(const ValueKey('btn-boat-scoop')));
+    await tester.tap(find.byKey(const ValueKey('btn-boat-whale')));
+    await tester.tap(find.byKey(const ValueKey('btn-boat-wave')));
+    await tester.tap(find.byKey(const ValueKey('btn-boat-sea')));
+    await tester.tapAt(const Offset(240, 560));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Return home.
+    await tester.tap(find.bySemanticsLabel('Home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Ocean Boats'), findsOneWidget);
   });
 }

@@ -95,12 +95,13 @@ class _GameCardWidgetState extends State<GameCardWidget>
 
   Widget _buildHeroCard(MiniGameDefinition def, double bob) {
     final isTrain = def.iconKind == MiniGameIconKind.chooTrain;
+    final isBoat = def.iconKind == MiniGameIconKind.oceanSub;
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 420),
-      height: 204,
+      height: 156,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(28),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -110,11 +111,17 @@ class _GameCardWidgetState extends State<GameCardWidget>
                   Color(0xFF5FC6FF),
                   Color(0xFFA7E8FF),
                 ]
-              : [
-                  def.secondaryColor,
-                  const Color(0xFF284DA8),
-                  const Color(0xFF3E8BE6),
-                ],
+              : isBoat
+                  ? const [
+                      Color(0xFF1F93EB),
+                      Color(0xFF47C5F5),
+                      Color(0xFF9DEEFF),
+                    ]
+                  : [
+                      def.secondaryColor,
+                      const Color(0xFF284DA8),
+                      const Color(0xFF3E8BE6),
+                    ],
         ),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.78),
@@ -124,20 +131,22 @@ class _GameCardWidgetState extends State<GameCardWidget>
           BoxShadow(
             color: (isTrain
                     ? const Color(0xFF69F0AE)
-                    : const Color(0xFFFFB74D))
-                .withValues(alpha: 0.32),
-            blurRadius: 20,
+                    : isBoat
+                        ? const Color(0xFF40E0FF)
+                        : const Color(0xFFFFB74D))
+                .withValues(alpha: 0.30),
+            blurRadius: 16,
             spreadRadius: 1,
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 14,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         child: Stack(
           children: [
             // Illustrated mini animated preview canvas.
@@ -148,20 +157,46 @@ class _GameCardWidgetState extends State<GameCardWidget>
                         phase: _idleController.value,
                         bob: bob,
                       )
-                    : _HeroRocketCardPainter(
-                        phase: _idleController.value,
-                        bob: bob,
-                      ),
+                    : isBoat
+                        ? _HeroBoatCardPainter(
+                            phase: _idleController.value,
+                            bob: bob,
+                          )
+                        : _HeroRocketCardPainter(
+                            phase: _idleController.value,
+                            bob: bob,
+                          ),
+              ),
+            ),
+            // Subtle bottom gradient scrim so titles read crisply on all cards.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 92,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        const Color(0xFF0A1432).withValues(alpha: 0.68),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
             // Top-left cute badge.
             Positioned(
-              left: 18,
-              top: 16,
+              left: 16,
+              top: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
+                  horizontal: 12,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFC93C),
@@ -181,16 +216,16 @@ class _GameCardWidgetState extends State<GameCardWidget>
                     Icon(
                       Icons.star_rounded,
                       color: Color(0xFF8C4A00),
-                      size: 18,
+                      size: 16,
                     ),
                     SizedBox(width: 4),
                     Text(
                       'PLAY',
                       style: TextStyle(
                         color: Color(0xFF6B3400),
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
+                        letterSpacing: 0.9,
                       ),
                     ),
                   ],
@@ -199,9 +234,9 @@ class _GameCardWidgetState extends State<GameCardWidget>
             ),
             // Bottom title ribbon + huge playful circular Play button.
             Positioned(
-              left: 18,
-              right: 18,
-              bottom: 16,
+              left: 16,
+              right: 16,
+              bottom: 12,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -210,32 +245,38 @@ class _GameCardWidgetState extends State<GameCardWidget>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          def.title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            height: 1.05,
-                            fontWeight: FontWeight.w900,
-                            shadows: [
-                              Shadow(
-                                color: Color(0x880B1840),
-                                blurRadius: 8,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            def.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              height: 1.05,
+                              fontWeight: FontWeight.w900,
+                              shadows: [
+                                Shadow(
+                                  color: Color(0xB3071026),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
                           def.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            fontSize: 16,
+                            color: Colors.white.withValues(alpha: 0.95),
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             shadows: const [
                               Shadow(
-                                color: Color(0x660B1840),
+                                color: Color(0x99071026),
                                 blurRadius: 4,
                                 offset: Offset(0, 2),
                               ),
@@ -247,8 +288,8 @@ class _GameCardWidgetState extends State<GameCardWidget>
                   ),
                   const SizedBox(width: 10),
                   Container(
-                    width: 68,
-                    height: 68,
+                    width: 56,
+                    height: 56,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(
@@ -256,19 +297,19 @@ class _GameCardWidgetState extends State<GameCardWidget>
                         end: Alignment.bottomCenter,
                         colors: [Color(0xFFFF886A), Color(0xFFFF5242)],
                       ),
-                      border: Border.all(color: Colors.white, width: 3.5),
+                      border: Border.all(color: Colors.white, width: 3),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.28),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
                         ),
                       ],
                     ),
                     child: const Icon(
                       Icons.play_arrow_rounded,
                       color: Colors.white,
-                      size: 46,
+                      size: 38,
                     ),
                   ),
                 ],
@@ -282,81 +323,101 @@ class _GameCardWidgetState extends State<GameCardWidget>
 
   Widget _buildTeaserCard(MiniGameDefinition def) {
     return Opacity(
-      opacity: 0.86,
+      opacity: 0.90,
       child: Container(
-        height: 112,
+        height: 76,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              def.accentColor.withValues(alpha: 0.65),
-              def.secondaryColor.withValues(alpha: 0.8),
+              def.accentColor.withValues(alpha: 0.72),
+              def.secondaryColor.withValues(alpha: 0.88),
             ],
           ),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.48),
+            color: Colors.white.withValues(alpha: 0.52),
             width: 2.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
+              color: Colors.black.withValues(alpha: 0.22),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Stack(
+        child: Row(
           children: [
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.lock_clock_rounded,
-                  color: Colors.white70,
-                  size: 14,
-                ),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                _iconForKind(def.iconKind),
+                color: Colors.white,
+                size: 30,
               ),
             ),
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      _iconForKind(def.iconKind),
-                      color: Colors.white.withValues(alpha: 0.92),
-                      size: 36,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
                       def.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    Text(
-                      def.subtitle,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.78),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                  Text(
+                    'Coming Soon!',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.lock_clock_rounded,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    'SOON',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -604,10 +665,10 @@ class _HeroTrainCardPainter extends CustomPainter {
       ..close();
     canvas.drawPath(nearHill, Paint()..color = const Color(0xFF3EAB51));
 
-    // Railroad tracks & sleepers.
-    final railY = size.height * 0.66;
+    // Railroad tracks & sleepers lifted above bottom title scrim.
+    final railY = size.height * 0.50;
     canvas.drawRect(
-      Rect.fromLTWH(0, railY, size.width, 8),
+      Rect.fromLTWH(0, railY, size.width, 7),
       Paint()..color = const Color(0xFF7D5A3B),
     );
     canvas.drawLine(
@@ -615,14 +676,15 @@ class _HeroTrainCardPainter extends CustomPainter {
       Offset(size.width, railY),
       Paint()
         ..color = const Color(0xFFDDE5F0)
-        ..strokeWidth = 3,
+        ..strokeWidth = 2.6,
     );
 
     // Mini animated chugging steam train facing right.
-    final chugY = railY - 22 - bob * 0.35;
-    final tx = size.width * 0.52;
+    final chugY = railY - 20 - bob * 0.3;
+    final tx = size.width * 0.56;
     canvas.save();
     canvas.translate(tx, chugY);
+    canvas.scale(0.84);
 
     // Rising fluffy puff clouds.
     for (int i = 0; i < 4; i++) {
@@ -719,5 +781,192 @@ class _HeroTrainCardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HeroTrainCardPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.bob != bob;
+}
+
+class _HeroBoatCardPainter extends CustomPainter {
+  _HeroBoatCardPainter({required this.phase, required this.bob});
+
+  final double phase;
+  final double bob;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Smiling golden sun upper-right.
+    final sunC = Offset(size.width * 0.84, size.height * 0.25);
+    canvas.drawCircle(
+      sunC,
+      28,
+      Paint()
+        ..color = const Color(0xFFFFF08A).withValues(alpha: 0.48)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+    canvas.drawCircle(sunC, 19, Paint()..color = const Color(0xFFFFD54F));
+
+    // Tiny gliding seagulls.
+    final gullPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.92)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    for (int i = 0; i < 2; i++) {
+      final gx = size.width * (0.28 + i * 0.14) + math.sin(phase * math.pi * 2 + i) * 10;
+      final gy = size.height * (0.22 + i * 0.08);
+      final flap = math.sin(phase * math.pi * 4 + i * 1.4) * 3.5;
+      final p = Path()
+        ..moveTo(gx - 9, gy - flap)
+        ..quadraticBezierTo(gx - 4, gy - 6, gx, gy)
+        ..quadraticBezierTo(gx + 4, gy - 6, gx + 9, gy - flap);
+      canvas.drawPath(p, gullPaint);
+    }
+
+    // Back ocean wave band.
+    final waterY = size.height * 0.54;
+    final backWave = Path()..moveTo(0, waterY);
+    for (double x = 0; x <= size.width; x += 12) {
+      final wy = waterY - 4 + math.sin(x * 0.035 + phase * math.pi * 2) * 4.5;
+      backWave.lineTo(x, wy);
+    }
+    backWave
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(backWave, Paint()..color = const Color(0xFF1BB3D6));
+
+    // Bobbing tugboat with striped sail & smiling bear!
+    final bx = size.width * 0.58;
+    final by = waterY - 12 - bob * 0.55;
+    final rock = math.sin(phase * math.pi * 2) * 0.07;
+
+    // Splash wake orbs behind stern.
+    for (int i = 0; i < 3; i++) {
+      final p = (phase + i * 0.33) % 1.0;
+      final wx = bx - 52 - p * 54;
+      final wy = waterY + 2 - math.sin(p * math.pi) * 8;
+      canvas.drawCircle(
+        Offset(wx, wy),
+        5 + p * 7,
+        Paint()..color = Colors.white.withValues(alpha: (1.0 - p) * 0.8),
+      );
+    }
+
+    canvas.save();
+    canvas.translate(bx, by);
+    canvas.rotate(rock);
+    canvas.scale(0.82);
+
+    // Mast & billowing red/white striped sail.
+    canvas.drawRect(
+      const Rect.fromLTWH(-4, -68, 7, 66),
+      Paint()..color = const Color(0xFF6E472B),
+    );
+    final sail = Path()
+      ..moveTo(2, -64)
+      ..quadraticBezierTo(44, -44, 34, -14)
+      ..lineTo(2, -14)
+      ..close();
+    canvas.save();
+    canvas.clipPath(sail);
+    canvas.drawRect(const Rect.fromLTWH(0, -68, 50, 58), Paint()..color = Colors.white);
+    for (double sy = -58; sy < -10; sy += 16) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, sy, 50, 8),
+        Paint()..color = const Color(0xFFFF594E),
+      );
+    }
+    canvas.restore();
+    // Sail flag pennant.
+    canvas.drawPath(
+      Path()
+        ..moveTo(-2, -70)
+        ..lineTo(-22, -64)
+        ..lineTo(-2, -58)
+        ..close(),
+      Paint()..color = const Color(0xFFFFD54F),
+    );
+
+    // Cute waving sailor bear head peeking on deck.
+    canvas.drawCircle(const Offset(-20, -14), 10, Paint()..color = const Color(0xFF9C6644));
+    canvas.drawCircle(const Offset(-28, -21), 3.6, Paint()..color = const Color(0xFF9C6644));
+    canvas.drawCircle(const Offset(-12, -21), 3.6, Paint()..color = const Color(0xFF9C6644));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-27, -27, 14, 7),
+        const Radius.circular(3),
+      ),
+      Paint()..color = Colors.white,
+    );
+    canvas.drawCircle(const Offset(-23, -15), 1.5, Paint()..color = const Color(0xFF282828));
+    canvas.drawCircle(const Offset(-17, -15), 1.5, Paint()..color = const Color(0xFF282828));
+
+    // Rounded coral-red & cream boat hull.
+    final hull = Path()
+      ..moveTo(-58, -6)
+      ..lineTo(62, -6)
+      ..quadraticBezierTo(54, 24, 32, 26)
+      ..lineTo(-42, 26)
+      ..quadraticBezierTo(-56, 22, -58, -6)
+      ..close();
+    canvas.drawPath(hull, Paint()..color = const Color(0xFFE6483B));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-56, -8, 116, 10),
+        const Radius.circular(5),
+      ),
+      Paint()..color = const Color(0xFFFFF5E1),
+    );
+    // Brass portholes.
+    for (final px in [-28.0, 0.0, 28.0]) {
+      canvas.drawCircle(Offset(px, 11), 6, Paint()..color = const Color(0xFFFFD54F));
+      canvas.drawCircle(Offset(px, 11), 3.8, Paint()..color = const Color(0xFF8BE2FF));
+    }
+
+    canvas.restore();
+
+    // Front sparkling ocean wave band + white foam highlight.
+    final frontWave = Path()..moveTo(0, waterY + 6);
+    final foamPath = Path();
+    for (double x = 0; x <= size.width; x += 10) {
+      final wy = waterY + 6 + math.sin(x * 0.042 - phase * math.pi * 2) * 5.0;
+      frontWave.lineTo(x, wy);
+      if (x == 0) {
+        foamPath.moveTo(x, wy);
+      } else {
+        foamPath.lineTo(x, wy);
+      }
+    }
+    frontWave
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(frontWave, Paint()..color = const Color(0xFF0A7FB3));
+    canvas.drawPath(
+      foamPath,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.78)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Tiny cute swimming orange fish underwater preview right side.
+    final fx = size.width * 0.78 - phase * 26;
+    final fy = size.height * 0.77;
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(fx, fy), width: 18, height: 11),
+      Paint()..color = const Color(0xFFFF9240),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(fx + 8, fy)
+        ..lineTo(fx + 15, fy - 5)
+        ..lineTo(fx + 15, fy + 5)
+        ..close(),
+      Paint()..color = const Color(0xFFFF9240),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeroBoatCardPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.bob != bob;
 }

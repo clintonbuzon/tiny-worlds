@@ -415,6 +415,119 @@ def make_station_bell() -> list[float]:
     return out
 
 
+def make_boat_horn() -> list[float]:
+    dur = 0.85
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Warm, jovial tugboat foghorn chord ("TOOOOT-TOOT!").
+    for start, length in [(0.00, 0.44), (0.52, 0.28)]:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = envelope(t, length, attack=0.04, release=0.10)
+            wobble = 1.0 + 0.009 * math.sin(2 * math.pi * 5.0 * t)
+            s = (
+                0.44 * math.sin(2 * math.pi * 196.00 * wobble * t)   # G3
+                + 0.34 * math.sin(2 * math.pi * 246.94 * wobble * t) # B3
+                + 0.28 * math.sin(2 * math.pi * 293.66 * wobble * t) # D4
+                + 0.14 * math.sin(2 * math.pi * 392.00 * wobble * t) # G4 warmth
+            )
+            out[si + j] += s * env * 0.56
+    return out
+
+
+def make_water_splash() -> list[float]:
+    rng = random.Random(404)
+    dur = 0.62
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    lp = 0.0
+    # Filtered bubbly noise splash ("SPLOOOSH!").
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        u = t / dur
+        noise = rng.uniform(-1.0, 1.0)
+        alpha = 0.06 + 0.22 * math.sin(min(1.0, u * 1.3) * math.pi)
+        lp = lp + alpha * (noise - lp)
+        env = envelope(t, dur, attack=0.02, release=0.26) * math.exp(-t * 2.2)
+        out[i] += lp * env * 0.78
+    # Three cheerful rising cartoon droplet bloops.
+    for start, length, f0, f1 in [
+        (0.06, 0.16, 320.0, 680.0),
+        (0.18, 0.18, 390.0, 760.0),
+        (0.31, 0.17, 450.0, 820.0),
+    ]:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        phase = 0.0
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            u = t / length
+            freq = f0 + (f1 - f0) * (u ** 0.75)
+            phase += 2 * math.pi * freq / SAMPLE_RATE
+            env = envelope(t, length, attack=0.012, release=0.05)
+            out[si + j] += 0.34 * math.sin(phase) * env
+    return out
+
+
+def make_water_cannon() -> list[float]:
+    rng = random.Random(505)
+    dur = 0.55
+    n = int(SAMPLE_RATE * dur)
+    out = []
+    lp = 0.0
+    hp = 0.0
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        u = t / dur
+        noise = rng.uniform(-1.0, 1.0)
+        lp = lp + (0.28 + 0.14 * u) * (noise - lp)
+        hp = hp + 0.05 * (lp - hp)
+        spray = lp - hp
+        # Playful rising bubbly glissando.
+        freq = 360.0 + 480.0 * (u ** 0.8) + 48.0 * math.sin(2 * math.pi * 18.0 * t)
+        phase += 2 * math.pi * freq / SAMPLE_RATE
+        env = envelope(t, dur, attack=0.025, release=0.18)
+        out.append((0.72 * spray + 0.30 * math.sin(phase)) * env * 0.70)
+    return out
+
+
+def make_treasure_ding() -> list[float]:
+    dur = 0.80
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Sparkling pirate-treasure harp + coin chime cascade.
+    notes = [
+        (0.00, 0.30, 523.25),   # C5
+        (0.07, 0.32, 659.25),   # E5
+        (0.14, 0.34, 783.99),   # G5
+        (0.21, 0.36, 987.77),   # B5
+        (0.28, 0.42, 1046.50),  # C6
+        (0.36, 0.42, 1318.51),  # E6
+    ]
+    for start, length, freq in notes:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.006) * math.pi * 0.5) * math.exp(-t * 7.0)
+            s = (
+                0.62 * math.sin(2 * math.pi * freq * t)
+                + 0.24 * math.sin(2 * math.pi * freq * 2.01 * t) * math.exp(-t * 10.0)
+                + 0.12 * math.sin(2 * math.pi * freq * 3.0 * t) * math.exp(-t * 15.0)
+            )
+            out[si + j] += s * env * 0.42
+    return out
+
+
 def main() -> None:
     write_wav("countdown_beep.wav", make_countdown_beep())
     write_wav("launch_blast.wav", make_launch_blast())
@@ -435,6 +548,10 @@ def main() -> None:
     write_wav("train_chug.wav", make_train_chug())
     write_wav("train_boing.wav", make_train_boing())
     write_wav("station_bell.wav", make_station_bell())
+    write_wav("boat_horn.wav", make_boat_horn())
+    write_wav("water_splash.wav", make_water_splash())
+    write_wav("water_cannon.wav", make_water_cannon())
+    write_wav("treasure_ding.wav", make_treasure_ding())
 
 
 if __name__ == "__main__":

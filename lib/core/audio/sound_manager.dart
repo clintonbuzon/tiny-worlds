@@ -20,6 +20,10 @@ enum SoundEffect {
   trainChug,
   trainBoing,
   stationBell,
+  boatHorn,
+  waterSplash,
+  waterCannon,
+  treasureDing,
 }
 
 /// Safe cross-platform audio helper that never throws in headless tests or
@@ -101,6 +105,14 @@ class SoundManager {
         return 'audio/train_boing.wav';
       case SoundEffect.stationBell:
         return 'audio/station_bell.wav';
+      case SoundEffect.boatHorn:
+        return 'audio/boat_horn.wav';
+      case SoundEffect.waterSplash:
+        return 'audio/water_splash.wav';
+      case SoundEffect.waterCannon:
+        return 'audio/water_cannon.wav';
+      case SoundEffect.treasureDing:
+        return 'audio/treasure_ding.wav';
     }
   }
 
@@ -130,6 +142,14 @@ class SoundManager {
         return 0.66;
       case SoundEffect.stationBell:
         return 0.68;
+      case SoundEffect.boatHorn:
+        return 0.68;
+      case SoundEffect.waterSplash:
+        return 0.66;
+      case SoundEffect.waterCannon:
+        return 0.62;
+      case SoundEffect.treasureDing:
+        return 0.70;
       default:
         return 0.7;
     }
