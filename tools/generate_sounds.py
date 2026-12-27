@@ -528,6 +528,100 @@ def make_treasure_ding() -> list[float]:
     return out
 
 
+def make_plane_whoosh() -> list[float]:
+    rng = random.Random(606)
+    dur = 0.62
+    n = int(SAMPLE_RATE * dur)
+    out = []
+    lp = 0.0
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        u = t / dur
+        noise = rng.uniform(-1.0, 1.0)
+        alpha = 0.05 + 0.16 * math.sin(u * math.pi)
+        lp = lp + alpha * (noise - lp)
+        # Warm upbeat propeller hum sweeping smoothly upward.
+        freq = 165.0 + 210.0 * math.sin(u * math.pi) + 22.0 * math.sin(2 * math.pi * 24.0 * t)
+        phase += 2 * math.pi * freq / SAMPLE_RATE
+        hum = 0.36 * math.sin(phase) + 0.18 * math.sin(phase * 2.0)
+        env = envelope(t, dur, attack=0.04, release=0.20)
+        out.append((0.62 * lp + 0.48 * hum) * env * 0.70)
+    return out
+
+
+def make_plane_loop() -> list[float]:
+    dur = 0.78
+    n = int(SAMPLE_RATE * dur)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        u = t / dur
+        # Joyful aerobatic loop-de-loop whistle swoop (up, sparkle peak, swoop down & up!).
+        freq = 360.0 + 540.0 * math.sin(u * math.pi) + 120.0 * math.sin(u * math.pi * 2.0)
+        phase += 2 * math.pi * freq / SAMPLE_RATE
+        env = envelope(t, dur, attack=0.03, release=0.14)
+        s = 0.68 * math.sin(phase) + 0.24 * math.sin(phase * 2.0) + 0.08 * math.sin(phase * 3.0)
+        out.append(s * env * 0.66)
+    return out
+
+
+def make_plane_ring() -> list[float]:
+    dur = 0.56
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    # Sparkling golden sky-hoop chord shimmer (E5 -> G#5 -> B5 -> E6).
+    notes = [
+        (0.00, 0.28, 659.25),
+        (0.05, 0.30, 830.61),
+        (0.10, 0.34, 987.77),
+        (0.16, 0.38, 1318.51),
+    ]
+    for start, length, freq in notes:
+        si = int(start * SAMPLE_RATE)
+        ln = int(length * SAMPLE_RATE)
+        for j in range(ln):
+            if si + j >= n:
+                break
+            t = j / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.006) * math.pi * 0.5) * math.exp(-t * 7.8)
+            s = (
+                0.64 * math.sin(2 * math.pi * freq * t)
+                + 0.26 * math.sin(2 * math.pi * freq * 2.0 * t) * math.exp(-t * 11.0)
+            )
+            out[si + j] += s * env * 0.45
+    return out
+
+
+def make_plane_drop() -> list[float]:
+    rng = random.Random(707)
+    dur = 0.58
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    lp = 0.0
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        # Soft playful descending parachute puff (0.0 -> 0.24s) followed by cheerful ding!
+        if t < 0.26:
+            u = t / 0.26
+            freq = 640.0 - 260.0 * (u ** 0.8)
+            phase += 2 * math.pi * freq / SAMPLE_RATE
+            env = envelope(t, 0.26, attack=0.015, release=0.07)
+            noise = rng.uniform(-1.0, 1.0)
+            lp = lp + 0.11 * (noise - lp)
+            out[i] += (0.48 * math.sin(phase) + 0.32 * lp) * env
+        if t >= 0.22:
+            lt = t - 0.22
+            ding_env = math.sin(min(1.0, lt / 0.008) * math.pi * 0.5) * math.exp(-lt * 8.2)
+            out[i] += (
+                0.55 * math.sin(2 * math.pi * 880.0 * lt)
+                + 0.24 * math.sin(2 * math.pi * 1318.51 * lt)
+            ) * ding_env * 0.68
+    return out
+
+
 def main() -> None:
     write_wav("countdown_beep.wav", make_countdown_beep())
     write_wav("launch_blast.wav", make_launch_blast())
@@ -552,6 +646,10 @@ def main() -> None:
     write_wav("water_splash.wav", make_water_splash())
     write_wav("water_cannon.wav", make_water_cannon())
     write_wav("treasure_ding.wav", make_treasure_ding())
+    write_wav("plane_whoosh.wav", make_plane_whoosh())
+    write_wav("plane_loop.wav", make_plane_loop())
+    write_wav("plane_ring.wav", make_plane_ring())
+    write_wav("plane_drop.wav", make_plane_drop())
 
 
 if __name__ == "__main__":

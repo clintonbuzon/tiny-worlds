@@ -96,10 +96,11 @@ class _GameCardWidgetState extends State<GameCardWidget>
   Widget _buildHeroCard(MiniGameDefinition def, double bob) {
     final isTrain = def.iconKind == MiniGameIconKind.chooTrain;
     final isBoat = def.iconKind == MiniGameIconKind.oceanSub;
+    final isPlane = def.iconKind == MiniGameIconKind.skyPlane;
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 420),
-      height: 156,
+      height: 144,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
         gradient: LinearGradient(
@@ -117,11 +118,17 @@ class _GameCardWidgetState extends State<GameCardWidget>
                       Color(0xFF47C5F5),
                       Color(0xFF9DEEFF),
                     ]
-                  : [
-                      def.secondaryColor,
-                      const Color(0xFF284DA8),
-                      const Color(0xFF3E8BE6),
-                    ],
+                  : isPlane
+                      ? const [
+                          Color(0xFF2485E8),
+                          Color(0xFF66C7FF),
+                          Color(0xFFC5F2FF),
+                        ]
+                      : [
+                          def.secondaryColor,
+                          const Color(0xFF284DA8),
+                          const Color(0xFF3E8BE6),
+                        ],
         ),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.78),
@@ -133,7 +140,9 @@ class _GameCardWidgetState extends State<GameCardWidget>
                     ? const Color(0xFF69F0AE)
                     : isBoat
                         ? const Color(0xFF40E0FF)
-                        : const Color(0xFFFFB74D))
+                        : isPlane
+                            ? const Color(0xFFFFDE59)
+                            : const Color(0xFFFFB74D))
                 .withValues(alpha: 0.30),
             blurRadius: 16,
             spreadRadius: 1,
@@ -162,10 +171,15 @@ class _GameCardWidgetState extends State<GameCardWidget>
                             phase: _idleController.value,
                             bob: bob,
                           )
-                        : _HeroRocketCardPainter(
-                            phase: _idleController.value,
-                            bob: bob,
-                          ),
+                        : isPlane
+                            ? _HeroPlaneCardPainter(
+                                phase: _idleController.value,
+                                bob: bob,
+                              )
+                            : _HeroRocketCardPainter(
+                                phase: _idleController.value,
+                                bob: bob,
+                              ),
               ),
             ),
             // Subtle bottom gradient scrim so titles read crisply on all cards.
@@ -436,6 +450,8 @@ class _GameCardWidgetState extends State<GameCardWidget>
         return Icons.pets_rounded;
       case MiniGameIconKind.chooTrain:
         return Icons.train_rounded;
+      case MiniGameIconKind.skyPlane:
+        return Icons.flight_rounded;
     }
   }
 }
@@ -970,3 +986,236 @@ class _HeroBoatCardPainter extends CustomPainter {
   bool shouldRepaint(covariant _HeroBoatCardPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.bob != bob;
 }
+
+class _HeroPlaneCardPainter extends CustomPainter {
+  _HeroPlaneCardPainter({required this.phase, required this.bob});
+
+  final double phase;
+  final double bob;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Warm smiling sun in the upper-right sky.
+    final sunCenter = Offset(size.width * 0.87, size.height * 0.24);
+    canvas.drawCircle(
+      sunCenter,
+      28 + math.sin(phase * math.pi * 2) * 2.5,
+      Paint()..color = const Color(0xFFFFF59D).withValues(alpha: 0.26),
+    );
+    canvas.drawCircle(
+      sunCenter,
+      18,
+      Paint()..color = const Color(0xFFFFE066),
+    );
+    // Tiny cute sun smile & eyes.
+    final facePaint = Paint()..color = const Color(0xFF9B5A00);
+    canvas.drawCircle(sunCenter + const Offset(-5, -3), 1.8, facePaint);
+    canvas.drawCircle(sunCenter + const Offset(5, -3), 1.8, facePaint);
+    canvas.drawArc(
+      Rect.fromCenter(center: sunCenter + const Offset(0, 1), width: 10, height: 7),
+      0.2,
+      math.pi - 0.4,
+      false,
+      Paint()
+        ..color = const Color(0xFF9B5A00)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Drifting puffy clouds in background.
+    final cloudPaint = Paint()..color = Colors.white.withValues(alpha: 0.82);
+    final drift = phase * size.width;
+    for (int i = 0; i < 3; i++) {
+      final rawX = ((size.width * (0.2 + i * 0.36) - drift * (0.45 + i * 0.12)) %
+              (size.width + 90)) -
+          45;
+      final cy = size.height * (0.24 + (i % 2) * 0.50);
+      canvas.drawCircle(Offset(rawX - 14, cy + 4), 11, cloudPaint);
+      canvas.drawCircle(Offset(rawX, cy), 15, cloudPaint);
+      canvas.drawCircle(Offset(rawX + 15, cy + 4), 11, cloudPaint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(rawX - 24, cy + 2, 48, 12),
+          const Radius.circular(6),
+        ),
+        cloudPaint,
+      );
+    }
+
+    // Glowing golden airshow hoop ahead on the right.
+    final hoopCenter = Offset(size.width * 0.78, size.height * 0.56);
+    final hoopPulse = 1.0 + math.sin(phase * math.pi * 2) * 0.05;
+    canvas.save();
+    canvas.translate(hoopCenter.dx, hoopCenter.dy);
+    canvas.scale(hoopPulse);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 22, height: 56),
+      Paint()
+        ..color = const Color(0xFFFFE066).withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 20, height: 54),
+      Paint()
+        ..color = const Color(0xFFFFC107)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 16, height: 48),
+      Paint()
+        ..color = const Color(0xFFFFF8C5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8,
+    );
+    canvas.restore();
+
+    // Plane center with playful bobbing motion.
+    final px = size.width * 0.56;
+    final py = size.height * 0.54 + bob * 4.5;
+
+    // Rainbow ribbon contrail flowing behind the biplane.
+    const ribbonColors = <Color>[
+      Color(0xFFFF5E7E),
+      Color(0xFFFFC93C),
+      Color(0xFF4BE296),
+      Color(0xFF56CCF2),
+    ];
+    for (int i = 0; i < ribbonColors.length; i++) {
+      final yOffset = (i - 1.5) * 3.8;
+      final path = Path();
+      for (int s = 0; s <= 12; s++) {
+        final t = s / 12.0;
+        final rx = px - 32 - t * 115;
+        final ry = py +
+            yOffset +
+            math.sin(t * 5.0 + phase * math.pi * 2 + i * 0.3) * 5.0;
+        if (s == 0) {
+          path.moveTo(rx, ry);
+        } else {
+          path.lineTo(rx, ry);
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = ribbonColors[i].withValues(alpha: 0.78)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.6
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // Animated red-and-cream storybook biplane.
+    canvas.save();
+    canvas.translate(px, py);
+    canvas.rotate(math.sin(phase * math.pi * 2) * 0.055);
+
+    // Landing gear wheels.
+    final strutPaint = Paint()
+      ..color = const Color(0xFF5A3B2E)
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(const Offset(4, 10), const Offset(10, 22), strutPaint);
+    canvas.drawLine(const Offset(-4, 10), const Offset(10, 22), strutPaint);
+    canvas.drawCircle(const Offset(10, 24), 5.5, Paint()..color = const Color(0xFF2B2D42));
+    canvas.drawCircle(const Offset(10, 24), 2.3, Paint()..color = const Color(0xFFFFE066));
+
+    // Tail fin + stabilizer.
+    final tailFin = Path()
+      ..moveTo(-36, 0)
+      ..lineTo(-46, -18)
+      ..quadraticBezierTo(-34, -20, -26, -4)
+      ..close();
+    canvas.drawPath(tailFin, Paint()..color = const Color(0xFFE63946));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-46, -4, 18, 6),
+        const Radius.circular(3),
+      ),
+      Paint()..color = const Color(0xFFFFF5E1),
+    );
+
+    // Cute bear pilot in the open cockpit.
+    canvas.drawCircle(const Offset(-7, -14), 3.6, Paint()..color = const Color(0xFF9C5E35));
+    canvas.drawCircle(const Offset(3, -14), 3.6, Paint()..color = const Color(0xFF9C5E35));
+    canvas.drawCircle(const Offset(-2, -10), 7.5, Paint()..color = const Color(0xFFBA7341));
+    // Aviator goggles.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-7, -13, 12, 5.2),
+        const Radius.circular(2.6),
+      ),
+      Paint()..color = const Color(0xFF7BE8FF),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-7, -13, 12, 5.2),
+        const Radius.circular(2.6),
+      ),
+      Paint()
+        ..color = const Color(0xFF4E342E)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    // Rounded fuselage body.
+    final fuselage = Path()
+      ..moveTo(-38, -2)
+      ..quadraticBezierTo(-10, -14, 28, -9)
+      ..quadraticBezierTo(38, -6, 38, 2)
+      ..quadraticBezierTo(38, 12, 24, 13)
+      ..lineTo(-34, 8)
+      ..quadraticBezierTo(-42, 4, -38, -2)
+      ..close();
+    canvas.drawPath(fuselage, Paint()..color = const Color(0xFFE63946));
+
+    // Cream racing stripe along fuselage.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-28, 0, 56, 5),
+        const Radius.circular(2.5),
+      ),
+      Paint()..color = const Color(0xFFFFF5E1),
+    );
+
+    // Biplane wing struts + upper & lower wings.
+    canvas.drawLine(const Offset(0, -18), const Offset(0, 8), strutPaint);
+    canvas.drawLine(const Offset(16, -18), const Offset(16, 8), strutPaint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-8, -23, 34, 7.5),
+        const Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFFFFD166),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-6, 5, 30, 7.5),
+        const Radius.circular(4),
+      ),
+      Paint()..color = const Color(0xFFFFF5E1),
+    );
+
+    // Spinning propeller blur & golden nose spinner.
+    final propHeight = 20.0 + math.sin(phase * math.pi * 16).abs() * 14.0;
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(41, 2), width: 5.5, height: propHeight),
+      Paint()..color = Colors.white.withValues(alpha: 0.72),
+    );
+    canvas.drawCircle(
+      const Offset(39, 2),
+      5.5,
+      Paint()..color = const Color(0xFFFFD166),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeroPlaneCardPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.bob != bob;
+}
+

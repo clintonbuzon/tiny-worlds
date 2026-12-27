@@ -802,34 +802,66 @@ class _PlanetDestinationStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final allPlanets = PlanetId.values;
+    final topRow = allPlanets.sublist(0, 5); // Mercury, Venus, Earth, Moon, Mars
+    final bottomRow = allPlanets.sublist(5); // Jupiter, Saturn, Uranus, Neptune
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      key: const ValueKey('planet-destination-grid'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF0A1638).withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(26),
+        color: const Color(0xFF0A1638).withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.36),
+          color: Colors.white.withValues(alpha: 0.40),
           width: 2,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (int i = 0; i < PlanetId.values.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              _PlanetChipButton(
-                planet: PlanetId.values[i],
-                isCurrent: PlanetId.values[i] == currentPlanet,
-                isMissionTarget: PlanetId.values[i] == missionTargetPlanet,
-                onTap: () => onSelectPlanet(PlanetId.values[i]),
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              for (int i = 0; i < topRow.length; i++) ...[
+                if (i > 0) const SizedBox(width: 5),
+                Expanded(
+                  child: _PlanetChipButton(
+                    planet: topRow[i],
+                    isCurrent: topRow[i] == currentPlanet,
+                    isMissionTarget: topRow[i] == missionTargetPlanet,
+                    onTap: () => onSelectPlanet(topRow[i]),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Spacer(flex: 1),
+              for (int i = 0; i < bottomRow.length; i++) ...[
+                if (i > 0) const SizedBox(width: 5),
+                Expanded(
+                  flex: 2,
+                  child: _PlanetChipButton(
+                    planet: bottomRow[i],
+                    isCurrent: bottomRow[i] == currentPlanet,
+                    isMissionTarget: bottomRow[i] == missionTargetPlanet,
+                    onTap: () => onSelectPlanet(bottomRow[i]),
+                  ),
+                ),
+              ],
+              const Spacer(flex: 1),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -853,15 +885,15 @@ class _PlanetChipButton extends StatelessWidget {
     final theme = PlanetTheme.of(planet);
     final baseColor = isCurrent
         ? const Color(0xFF2FA866)
-        : Color(theme.badgeColorArgb).withValues(alpha: 0.9);
+        : Color(theme.badgeColorArgb).withValues(alpha: 0.92);
     final button = BouncyButton(
       key: ValueKey('btn-planet-${planet.name}'),
       color: baseColor,
-      width: 72,
-      height: 60,
-      borderRadius: 18,
+      width: double.infinity,
+      height: 48,
+      borderRadius: 15,
       highlight: !isCurrent || isMissionTarget,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
       onTap: onTap,
       semanticLabel: isMissionTarget
           ? 'Delivery target: ${theme.name}'
@@ -871,13 +903,13 @@ class _PlanetChipButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _MiniPlanetOrb(planet: planet, size: 26),
+            _MiniPlanetOrb(planet: planet, size: 22),
             const SizedBox(height: 1),
             Text(
               isCurrent ? 'LAND' : theme.shortLabel,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.w900,
                 shadows: [
                   Shadow(color: Color(0x88000000), blurRadius: 3),
@@ -895,17 +927,17 @@ class _PlanetChipButton extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Container(
-          padding: const EdgeInsets.all(2.5),
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(21),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: const Color(0xFFFFDE59),
-              width: 3.2,
+              width: 2.6,
             ),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFFFFDE59).withValues(alpha: 0.55),
-                blurRadius: 10,
+                blurRadius: 8,
                 spreadRadius: 1,
               ),
             ],
@@ -913,25 +945,25 @@ class _PlanetChipButton extends StatelessWidget {
           child: button,
         ),
         Positioned(
-          top: -4,
+          top: -5,
           right: -4,
           child: IgnorePointer(
             child: Container(
               key: const ValueKey('mission-target-badge'),
-              width: 22,
-              height: 22,
+              width: 19,
+              height: 19,
               decoration: BoxDecoration(
                 color: const Color(0xFF102556),
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: const Color(0xFFFFDE59),
-                  width: 2,
+                  width: 1.8,
                 ),
               ),
               child: const Icon(
                 Icons.star_rounded,
                 color: Color(0xFFFFDE59),
-                size: 14,
+                size: 12,
               ),
             ),
           ),

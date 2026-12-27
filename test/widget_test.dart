@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tiny_worlds/app/app.dart';
 import 'package:tiny_worlds/core/audio/sound_manager.dart';
 import 'package:tiny_worlds/core/storage/progress_store.dart';
+import 'package:tiny_worlds/games/rocket_adventure/models/planet_world.dart';
+import 'package:tiny_worlds/games/sky_pilots/engine/plane_sim_engine.dart';
+import 'package:tiny_worlds/games/sky_pilots/ui/plane_game_screen.dart';
 
 void main() {
   testWidgets(
-      'Hub opens Rocket Adventure, builds custom rocket, launches with all 6 toy buttons, and returns home',
+      'Hub opens Rocket Adventure, builds custom rocket, shows all 9 planets at once without scrolling, and returns home',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(430, 880);
     tester.view.devicePixelRatio = 1.0;
@@ -23,12 +26,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Verify hub title, progress badge, ALL THREE playable game cards, and Dino Dig teaser.
+    // Verify hub title, progress badge, ALL FOUR playable game cards, and Dino Dig teaser.
     expect(find.text('Tiny Worlds'), findsOneWidget);
     expect(find.byKey(const ValueKey('hub-progress-badge')), findsOneWidget);
     expect(find.text('Rocket Adventure'), findsOneWidget);
     expect(find.text('Choo-Choo Express'), findsOneWidget);
     expect(find.text('Ocean Boats'), findsOneWidget);
+    expect(find.text('Sky Pilots'), findsOneWidget);
     expect(find.text('Dino Dig'), findsOneWidget);
     expect(find.text('More Worlds Coming Soon'), findsOneWidget);
 
@@ -85,30 +89,34 @@ void main() {
     expect(find.byKey(const ValueKey('btn-paint')), findsOneWidget);
     expect(find.byKey(const ValueKey('btn-dance')), findsOneWidget);
 
-    // Boost briefly into spaceFloat so the 9-planet horizontal strip appears.
+    // Boost briefly into spaceFloat so the non-scrolling 9-planet grid appears.
     // Ticker clamps dt <= 0.05s per frame, so pump in 50ms increments.
     await tester.tap(find.byKey(const ValueKey('btn-boost')));
     for (int i = 0; i < 240; i++) {
       await tester.pump(const Duration(milliseconds: 50));
-      if (find.byKey(const ValueKey('btn-planet-earth')).evaluate().isNotEmpty) {
+      if (find.byKey(const ValueKey('planet-destination-grid')).evaluate().isNotEmpty) {
         break;
       }
       if (i % 20 == 0) {
         await tester.tap(find.byKey(const ValueKey('btn-boost')));
       }
     }
-    expect(find.byKey(const ValueKey('btn-planet-earth')), findsOneWidget);
+    expect(find.byKey(const ValueKey('planet-destination-grid')), findsOneWidget);
 
-    // Verify all 9 solar system planets can be scrolled to & Jupiter tapped!
-    final neptuneBtn = find.byKey(const ValueKey('btn-planet-neptune'));
-    await tester.ensureVisible(neptuneBtn);
-    await tester.pump();
-    expect(neptuneBtn, findsOneWidget);
+    // Verify ALL 9 solar system planets are visible simultaneously inside the
+    // viewport bounds WITHOUT scrolling!
+    for (final planet in PlanetId.values) {
+      final planetFinder = find.byKey(ValueKey('btn-planet-${planet.name}'));
+      expect(planetFinder, findsOneWidget);
+      final rect = tester.getRect(planetFinder);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(430));
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(880));
+    }
 
-    final jupiterBtn = find.byKey(const ValueKey('btn-planet-jupiter'));
-    await tester.ensureVisible(jupiterBtn);
-    await tester.pump();
-    await tester.tap(jupiterBtn);
+    // Tap Jupiter directly without ensureVisible/scrolling!
+    await tester.tap(find.byKey(const ValueKey('btn-planet-jupiter')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('JUPITER'), findsOneWidget);
 
@@ -265,6 +273,141 @@ void main() {
     expect(find.text('Ocean Boats'), findsOneWidget);
   });
 
+  testWidgets(
+      'Hub opens Sky Pilots, builds custom plane across all 4 tabs, tests all 6 pilot controls, and returns home',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 880);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final soundManager = SoundManager(enabled: false);
+    final progress = TinyWorldsProgress.inMemory();
+    addTearDown(soundManager.dispose);
+    addTearDown(progress.dispose);
+
+    await tester.pumpWidget(
+      TinyWorldsApp(soundManager: soundManager, progress: progress),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Scroll to Sky Pilots card if needed and open it.
+    final skyPilotsCard = find.text('Sky Pilots');
+    await tester.ensureVisible(skyPilotsCard);
+    await tester.pump();
+    await tester.tap(skyPilotsCard);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // Top bar, mission checklist & 2x3 pilot deck should be visible.
+    final buildFinder = find.byKey(const ValueKey('btn-build-plane'));
+    expect(buildFinder, findsOneWidget);
+    expect(tester.getTopLeft(buildFinder).dy, lessThan(80));
+    expect(find.byKey(const ValueKey('plane-mission-strip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-up')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-down')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-drop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-loop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-turbo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-sky')), findsOneWidget);
+
+    // Open Plane Builder and customize all 4 areas.
+    await tester.tap(buildFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('btn-fly-custom-plane')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('option-plane-body-3')));
+    await tester.tap(find.byKey(const ValueKey('tab-plane-wings')));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('option-plane-wings-4')));
+    await tester.tap(find.byKey(const ValueKey('tab-plane-pilot')));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('option-plane-pilot-6')));
+    await tester.tap(find.byKey(const ValueKey('tab-plane-trail')));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('option-plane-trail-1')));
+    await tester.pump(const Duration(milliseconds: 80));
+
+    await tester.tap(find.byKey(const ValueKey('btn-fly-custom-plane')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(progress.planeDesign.bodyIndex, 3);
+    expect(progress.planeDesign.wingsIndex, 4);
+    expect(progress.planeDesign.pilotIndex, 6);
+    expect(progress.planeDesign.trailIndex, 1);
+
+    // Exercise all 6 pilot buttons and tap canvas without errors!
+    await tester.tap(find.byKey(const ValueKey('btn-plane-up')));
+    await tester.tap(find.byKey(const ValueKey('btn-plane-down')));
+    await tester.tap(find.byKey(const ValueKey('btn-plane-drop')));
+    await tester.tap(find.byKey(const ValueKey('btn-plane-loop')));
+    await tester.tap(find.byKey(const ValueKey('btn-plane-turbo')));
+    await tester.tap(find.byKey(const ValueKey('btn-plane-sky')));
+    await tester.tapAt(const Offset(260, 320));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+
+    // Return home.
+    await tester.tap(find.bySemanticsLabel('Home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Sky Pilots'), findsOneWidget);
+  });
+
+  testWidgets(
+      'PlaneGameScreen renders mission strip and Grand Airshow finale with zero overflow at compact 400x720',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final soundManager = SoundManager(enabled: false);
+    final progress = TinyWorldsProgress.inMemory();
+    final engine = PlaneSimEngine();
+    addTearDown(soundManager.dispose);
+    addTearDown(progress.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlaneGameScreen(
+          soundManager: soundManager,
+          progress: progress,
+          engine: engine,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('plane-mission-strip')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Complete all 3 air-drop deliveries via the engine to verify the finale card.
+    for (int i = 0; i < engine.state.missionFound.length; i++) {
+      engine.state.missionFound[i] = true;
+    }
+    for (final house in engine.state.houses) {
+      house.delivered = true;
+    }
+    engine.state.deliveriesCount = engine.state.missionTargets.length;
+    engine.state.flightCompleted = true;
+    engine.state.bannerText = 'AIRSHOW FINALE!';
+    engine.state.bannerTimer = 4.0;
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(const ValueKey('plane-finale-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('btn-plane-new-flight')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Tap FLY AGAIN! and verify the flight resets cleanly.
+    await tester.tap(find.byKey(const ValueKey('btn-plane-new-flight')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(engine.state.flightCompleted, isFalse);
+    expect(engine.state.deliveriesCount, 0);
+    expect(find.byKey(const ValueKey('plane-finale-card')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Hub renders progress badge with zero overflow at compact 400x720',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(400, 720);
@@ -291,3 +434,4 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+

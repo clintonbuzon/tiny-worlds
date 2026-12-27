@@ -57,8 +57,13 @@ jobs:
 
       - name: Verify release APK signature
         run: |
-          CERT_INFO=$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk)
-          echo "$CERT_INFO" | grep -E "Owner:|Issuer:|SHA256:" || true
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            CERT_INFO=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          else
+            CERT_INFO=$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk || true)
+          fi
+          echo "$CERT_INFO" | grep -E "Signer #1|certificate DN|SHA-256|Owner:|SHA256:" || true
           if [[ "$GITHUB_REF" == refs/tags/v* ]] && echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
             echo "ERROR: Tagged release APK is still signed with Android Debug key!"
             exit 1
@@ -79,4 +84,4 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "tiny-worlds-${TAG}.apk"
           gh release create "${TAG}" "tiny-worlds-${TAG}.apk" \
             --title "Tiny Worlds ${TAG}" \
-            --notes "Playable Android APK for **Tiny Worlds** (Rocket Adventure, Choo-Choo Express, Ocean Boats). Download \`tiny-worlds-${TAG}.apk\` on your Android phone or tablet to install."
+            --notes "Playable Android APK for **Tiny Worlds** (Rocket Adventure, Choo-Choo Express, Ocean Boats, Sky Pilots). Download \`tiny-worlds-${TAG}.apk\` on your Android phone or tablet to install."

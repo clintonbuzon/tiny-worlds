@@ -5,6 +5,7 @@ import '../../games/choo_choo/models/train_design.dart';
 import '../../games/ocean_boats/models/boat_design.dart';
 import '../../games/rocket_adventure/models/planet_world.dart';
 import '../../games/rocket_adventure/models/rocket_design.dart';
+import '../../games/sky_pilots/models/plane_design.dart';
 
 /// Persistent cross-game progress and custom vehicle designs for Tiny Worlds.
 ///
@@ -16,14 +17,17 @@ class TinyWorldsProgress extends ChangeNotifier {
     RocketDesign? rocketDesign,
     TrainDesign? trainDesign,
     BoatDesign? boatDesign,
+    PlaneDesign? planeDesign,
     Set<PlanetId>? visitedPlanets,
     int totalStars = 0,
     int rocketMissionsCompleted = 0,
     int trainRoutesCompleted = 0,
     int boatQuestsCompleted = 0,
+    int planeFlightsCompleted = 0,
   })  : _rocketDesign = rocketDesign ?? const RocketDesign.defaultDesign(),
         _trainDesign = trainDesign ?? const TrainDesign.defaultDesign(),
         _boatDesign = boatDesign ?? const BoatDesign.defaultDesign(),
+        _planeDesign = planeDesign ?? const PlaneDesign.defaultDesign(),
         _visitedPlanets = <PlanetId>{
           PlanetId.earth,
           ...?visitedPlanets,
@@ -34,7 +38,9 @@ class TinyWorldsProgress extends ChangeNotifier {
         _trainRoutesCompleted =
             trainRoutesCompleted < 0 ? 0 : trainRoutesCompleted,
         _boatQuestsCompleted =
-            boatQuestsCompleted < 0 ? 0 : boatQuestsCompleted;
+            boatQuestsCompleted < 0 ? 0 : boatQuestsCompleted,
+        _planeFlightsCompleted =
+            planeFlightsCompleted < 0 ? 0 : planeFlightsCompleted;
 
   /// Creates an ephemeral in-memory store for tests or fallback startup.
   factory TinyWorldsProgress.inMemory() => TinyWorldsProgress();
@@ -54,25 +60,34 @@ class TinyWorldsProgress extends ChangeNotifier {
   static const String _keyBoatCaptain = 'boat_captain';
   static const String _keyBoatWake = 'boat_wake';
 
+  static const String _keyPlaneBody = 'plane_body';
+  static const String _keyPlaneWings = 'plane_wings';
+  static const String _keyPlanePilot = 'plane_pilot';
+  static const String _keyPlaneTrail = 'plane_trail';
+
   static const String _keyVisitedPlanets = 'visited_planets';
   static const String _keyTotalStars = 'total_stars';
   static const String _keyRocketMissions = 'rocket_missions_completed';
   static const String _keyTrainRoutes = 'train_routes_completed';
   static const String _keyBoatQuests = 'boat_quests_completed';
+  static const String _keyPlaneFlights = 'plane_flights_completed';
 
   final SharedPreferences? _prefs;
   RocketDesign _rocketDesign;
   TrainDesign _trainDesign;
   BoatDesign _boatDesign;
+  PlaneDesign _planeDesign;
   final Set<PlanetId> _visitedPlanets;
   int _totalStars;
   int _rocketMissionsCompleted;
   int _trainRoutesCompleted;
   int _boatQuestsCompleted;
+  int _planeFlightsCompleted;
 
   RocketDesign get rocketDesign => _rocketDesign;
   TrainDesign get trainDesign => _trainDesign;
   BoatDesign get boatDesign => _boatDesign;
+  PlaneDesign get planeDesign => _planeDesign;
 
   /// Unmodifiable snapshot of visited Solar System destinations.
   Set<PlanetId> get visitedPlanets => Set<PlanetId>.unmodifiable(_visitedPlanets);
@@ -81,9 +96,13 @@ class TinyWorldsProgress extends ChangeNotifier {
   int get rocketMissionsCompleted => _rocketMissionsCompleted;
   int get trainRoutesCompleted => _trainRoutesCompleted;
   int get boatQuestsCompleted => _boatQuestsCompleted;
+  int get planeFlightsCompleted => _planeFlightsCompleted;
 
   int get totalMissionsCompleted =>
-      _rocketMissionsCompleted + _trainRoutesCompleted + _boatQuestsCompleted;
+      _rocketMissionsCompleted +
+      _trainRoutesCompleted +
+      _boatQuestsCompleted +
+      _planeFlightsCompleted;
 
   /// Loads saved Tiny Worlds progress from [SharedPreferences].
   ///
@@ -110,6 +129,12 @@ class TinyWorldsProgress extends ChangeNotifier {
         captainIndex: prefs.getInt(_keyBoatCaptain) ?? 0,
         wakeIndex: prefs.getInt(_keyBoatWake) ?? 0,
       );
+      final planeDesign = PlaneDesign(
+        bodyIndex: prefs.getInt(_keyPlaneBody) ?? 0,
+        wingsIndex: prefs.getInt(_keyPlaneWings) ?? 0,
+        pilotIndex: prefs.getInt(_keyPlanePilot) ?? 0,
+        trailIndex: prefs.getInt(_keyPlaneTrail) ?? 0,
+      );
       final savedNames =
           prefs.getStringList(_keyVisitedPlanets) ?? const <String>[];
       final visited = <PlanetId>{PlanetId.earth};
@@ -126,11 +151,13 @@ class TinyWorldsProgress extends ChangeNotifier {
         rocketDesign: rocketDesign,
         trainDesign: trainDesign,
         boatDesign: boatDesign,
+        planeDesign: planeDesign,
         visitedPlanets: visited,
         totalStars: prefs.getInt(_keyTotalStars) ?? 0,
         rocketMissionsCompleted: prefs.getInt(_keyRocketMissions) ?? 0,
         trainRoutesCompleted: prefs.getInt(_keyTrainRoutes) ?? 0,
         boatQuestsCompleted: prefs.getInt(_keyBoatQuests) ?? 0,
+        planeFlightsCompleted: prefs.getInt(_keyPlaneFlights) ?? 0,
       );
     } catch (_) {
       return TinyWorldsProgress.inMemory();
@@ -156,6 +183,13 @@ class TinyWorldsProgress extends ChangeNotifier {
     _boatDesign = design;
     notifyListeners();
     _persistBoatDesign();
+  }
+
+  void savePlaneDesign(PlaneDesign design) {
+    if (_planeDesign == design) return;
+    _planeDesign = design;
+    notifyListeners();
+    _persistPlaneDesign();
   }
 
   void recordVisitedPlanet(PlanetId planet) {
@@ -199,6 +233,15 @@ class TinyWorldsProgress extends ChangeNotifier {
     _persistCounters();
   }
 
+  void recordPlaneFlightComplete({int bonusStars = 3}) {
+    _planeFlightsCompleted++;
+    if (bonusStars > 0) {
+      _totalStars += bonusStars;
+    }
+    notifyListeners();
+    _persistCounters();
+  }
+
   void _persistRocketDesign() {
     final prefs = _prefs;
     if (prefs == null) return;
@@ -226,6 +269,15 @@ class TinyWorldsProgress extends ChangeNotifier {
     prefs.setInt(_keyBoatWake, _boatDesign.wakeIndex);
   }
 
+  void _persistPlaneDesign() {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    prefs.setInt(_keyPlaneBody, _planeDesign.bodyIndex);
+    prefs.setInt(_keyPlaneWings, _planeDesign.wingsIndex);
+    prefs.setInt(_keyPlanePilot, _planeDesign.pilotIndex);
+    prefs.setInt(_keyPlaneTrail, _planeDesign.trailIndex);
+  }
+
   void _persistVisitedPlanets() {
     final prefs = _prefs;
     if (prefs == null) return;
@@ -248,5 +300,6 @@ class TinyWorldsProgress extends ChangeNotifier {
     prefs.setInt(_keyRocketMissions, _rocketMissionsCompleted);
     prefs.setInt(_keyTrainRoutes, _trainRoutesCompleted);
     prefs.setInt(_keyBoatQuests, _boatQuestsCompleted);
+    prefs.setInt(_keyPlaneFlights, _planeFlightsCompleted);
   }
 }

@@ -5,6 +5,7 @@ import 'package:tiny_worlds/games/choo_choo/models/train_design.dart';
 import 'package:tiny_worlds/games/ocean_boats/models/boat_design.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/planet_world.dart';
 import 'package:tiny_worlds/games/rocket_adventure/models/rocket_design.dart';
+import 'package:tiny_worlds/games/sky_pilots/models/plane_design.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,7 @@ void main() {
     expect(store.rocketDesign, const RocketDesign.defaultDesign());
     expect(store.trainDesign, const TrainDesign.defaultDesign());
     expect(store.boatDesign, const BoatDesign.defaultDesign());
+    expect(store.planeDesign, const PlaneDesign.defaultDesign());
     expect(store.visitedPlanets, <PlanetId>{PlanetId.earth});
     expect(store.totalStars, 0);
     expect(store.totalMissionsCompleted, 0);
@@ -29,14 +31,16 @@ void main() {
     store.recordRocketMissionComplete(bonusStars: 3);
     store.recordTrainRouteComplete(bonusStars: 4);
     store.recordBoatQuestComplete(bonusStars: 2);
+    store.recordPlaneFlightComplete(bonusStars: 3);
 
-    expect(store.totalStars, 14);
+    expect(store.totalStars, 17);
     expect(store.visitedPlanets, <PlanetId>{PlanetId.earth, PlanetId.mars});
     expect(store.rocketMissionsCompleted, 1);
     expect(store.trainRoutesCompleted, 1);
     expect(store.boatQuestsCompleted, 1);
-    expect(store.totalMissionsCompleted, 3);
-    expect(notifications, 5);
+    expect(store.planeFlightsCompleted, 1);
+    expect(store.totalMissionsCompleted, 4);
+    expect(notifications, 6);
   });
 
   test('load and save round-trip custom builds, planets, stars, and missions',
@@ -62,16 +66,24 @@ void main() {
       captainIndex: 1,
       wakeIndex: 7,
     );
+    const plane = PlaneDesign(
+      bodyIndex: 3,
+      wingsIndex: 4,
+      pilotIndex: 6,
+      trailIndex: 1,
+    );
 
     store.saveRocketDesign(rocket);
     store.saveTrainDesign(train);
     store.saveBoatDesign(boat);
+    store.savePlaneDesign(plane);
     store.recordVisitedPlanet(PlanetId.jupiter);
     store.recordVisitedPlanet(PlanetId.neptune);
     store.addStars(11);
     store.recordRocketMissionComplete(bonusStars: 0);
     store.recordTrainRouteComplete(bonusStars: 3);
     store.recordBoatQuestComplete(bonusStars: 3);
+    store.recordPlaneFlightComplete(bonusStars: 3);
 
     // Give fire-and-forget SharedPreferences writes a microtask turn.
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -80,14 +92,16 @@ void main() {
     expect(reloaded.rocketDesign, rocket);
     expect(reloaded.trainDesign, train);
     expect(reloaded.boatDesign, boat);
+    expect(reloaded.planeDesign, plane);
     expect(
       reloaded.visitedPlanets,
       <PlanetId>{PlanetId.earth, PlanetId.jupiter, PlanetId.neptune},
     );
-    expect(reloaded.totalStars, 17);
+    expect(reloaded.totalStars, 20);
     expect(reloaded.rocketMissionsCompleted, 1);
     expect(reloaded.trainRoutesCompleted, 1);
     expect(reloaded.boatQuestsCompleted, 1);
-    expect(reloaded.totalMissionsCompleted, 3);
+    expect(reloaded.planeFlightsCompleted, 1);
+    expect(reloaded.totalMissionsCompleted, 4);
   });
 }

@@ -24,6 +24,10 @@ enum SoundEffect {
   waterSplash,
   waterCannon,
   treasureDing,
+  planeWhoosh,
+  planeLoop,
+  planeRing,
+  planeDrop,
 }
 
 /// Safe cross-platform audio helper that never throws in headless tests or
@@ -113,6 +117,14 @@ class SoundManager {
         return 'audio/water_cannon.wav';
       case SoundEffect.treasureDing:
         return 'audio/treasure_ding.wav';
+      case SoundEffect.planeWhoosh:
+        return 'audio/plane_whoosh.wav';
+      case SoundEffect.planeLoop:
+        return 'audio/plane_loop.wav';
+      case SoundEffect.planeRing:
+        return 'audio/plane_ring.wav';
+      case SoundEffect.planeDrop:
+        return 'audio/plane_drop.wav';
     }
   }
 
@@ -150,6 +162,14 @@ class SoundManager {
         return 0.62;
       case SoundEffect.treasureDing:
         return 0.70;
+      case SoundEffect.planeWhoosh:
+        return 0.64;
+      case SoundEffect.planeLoop:
+        return 0.66;
+      case SoundEffect.planeRing:
+        return 0.68;
+      case SoundEffect.planeDrop:
+        return 0.64;
       default:
         return 0.7;
     }

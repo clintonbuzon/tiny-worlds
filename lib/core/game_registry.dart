@@ -5,9 +5,10 @@ import 'storage/progress_store.dart';
 import '../games/choo_choo/choo_choo_game.dart';
 import '../games/ocean_boats/ocean_boats_game.dart';
 import '../games/rocket_adventure/rocket_adventure_game.dart';
+import '../games/sky_pilots/sky_pilots_game.dart';
 
 /// Icon art category drawn for each mini-game card on the Tiny Worlds hub.
-enum MiniGameIconKind { rocket, oceanSub, dinoDig, chooTrain }
+enum MiniGameIconKind { rocket, oceanSub, dinoDig, chooTrain, skyPlane }
 
 /// Metadata and builder entry for a mini-game inside the Tiny Worlds launcher.
 ///
@@ -76,6 +77,17 @@ class GameRegistry {
       iconKind: MiniGameIconKind.oceanSub,
       builder: (context, soundManager, progress) =>
           OceanBoatsGame(soundManager: soundManager, progress: progress),
+    ),
+    MiniGameDefinition(
+      id: 'sky_pilots',
+      title: 'Sky Pilots',
+      subtitle: 'Fly & Loop!',
+      accentColor: const Color(0xFFFF7A59),
+      secondaryColor: const Color(0xFF2485E8),
+      isPlayable: true,
+      iconKind: MiniGameIconKind.skyPlane,
+      builder: (context, soundManager, progress) =>
+          SkyPilotsGame(soundManager: soundManager, progress: progress),
     ),
     MiniGameDefinition(
       id: 'dino_dig',
